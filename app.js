@@ -76,17 +76,14 @@ function viewHome() {
   document.title = 'Logipro Académie — Cours de logistique en ligne';
   app.innerHTML = `
   <section class="hero"><div class="in">
-    <div>
-      <p class="k">Formations · BAC+2 à BAC+5 et professionnels</p>
-      <h1>Logistique et Supply Chain, en ligne</h1>
-      <p class="l">Six formations complètes à suivre sur ordinateur ou sur téléphone : cours découpés en leçons, modules d’approfondissement, exercices corrigés, tableaux de bord Excel et présentations.</p>
+      <span class="bar" aria-hidden="true"></span>
+      <h1>Se former. Progresser. Faire avancer la supply chain.</h1>
+      <p class="l">Formations en ligne en logistique, transport et supply chain, du BAC+2 au BAC+5 et pour les professionnels.</p>
       <div class="cta">
-        ${lc ? `<a class="btn light" href="#${lc.id}-${last.n}">Reprendre : ${esc(lc.short)}</a>` : `<a class="btn light" href="#bases">Commencer par les bases</a>`}
-        ${user ? `<a class="btn ghost" href="#formations">Voir les ${catalogue.length} formations</a>` : `<a class="btn ghost" href="#compte">Créer un compte gratuit</a>`}
+        ${user ? (lc ? `<a class="btn pill or" href="#${lc.id}-${last.n}">Reprendre : ${esc(lc.short)}</a>` : `<a class="btn pill or" href="#bases">Commencer par les bases</a>`) : `<a class="btn pill or" href="#compte">Créer mon compte gratuit</a>`}
+        <a class="btn pill wh" href="#formations">Parcourir les formations</a>
       </div>
-      <div class="pills"><span>${totalL} leçons</span><span>${exo} exercices corrigés</span><span>Accès hors ligne</span></div>
-    </div>
-    <div class="tiles">${catalogue.map(c => `<a class="tile" href="#${c.id}">${ICONS[c.icon]}<b>${esc(c.short)}<small>${c.lessons} leçons · ${pct(c)} % fait</small></b></a>`).join('')}</div>
+      <div class="pills"><span>${catalogue.length} formations</span><span>${totalL} leçons</span><span>${exo} exercices corrigés</span><span>Accès hors ligne</span></div>
   </div></section>
 
   <section class="band" id="formations"><div class="in">
@@ -310,7 +307,8 @@ async function afterLogin() {
 }
 function renderUser() {
   const a = document.getElementById('acct'); if (!a) return;
-  a.textContent = user ? (user.user_metadata?.nom || 'Mon compte').split(' ')[0] : 'Se connecter';
+  a.innerHTML = user ? `<a class="btn pill or" href="#compte">${esc((user.user_metadata?.nom || 'Mon compte').split(' ')[0])}</a>`
+    : '<a class="btn pill wh" href="#connexion">Connexion</a><a class="btn pill or" href="#compte">Inscription</a>';
 }
 
 function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
@@ -321,7 +319,8 @@ async function route() {
     if (!catalogue.length) catalogue = await getJSON('data/catalogue.json');
     const m = h.match(/^([a-z]+)-(\d+)$/);
     const prot = (m && catalogue.some(c => c.id === m[1])) || catalogue.some(c => c.id === h);
-    if (h === 'compte' || recovering) { viewAuth(); window.scrollTo(0, 0); return; }
+    if (h === 'connexion' && !user) { viewAuth('connexion'); window.scrollTo(0, 0); return; }
+    if (h === 'compte' || h === 'connexion' || recovering) { viewAuth(); window.scrollTo(0, 0); return; }
     if (prot && !user) { store.set('lsc-want', h); viewAuth('inscription'); window.scrollTo(0, 0); return; }
     if (m && catalogue.some(c => c.id === m[1])) { await viewLesson(m[1], +m[2]); window.scrollTo(0, 0); }
     else if (catalogue.some(c => c.id === h)) { await viewCourse(h); window.scrollTo(0, 0); }
