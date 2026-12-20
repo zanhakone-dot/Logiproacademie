@@ -30,11 +30,7 @@ button,.btn{font:inherit;font-weight:600;border:0;border-radius:6px;min-height:4
 .top{position:sticky;top:0;z-index:20;background:#141414;color:#fff;padding-top:env(safe-area-inset-top)}
 .top .in{display:flex;align-items:center;justify-content:space-between;height:58px;gap:12px}
 .brand{white-space:nowrap;display:flex;align-items:center;gap:10px;font-weight:800;text-decoration:none;font-size:18px}
-.logo{display:flex;align-items:center;gap:0}
-.logo i{width:11px;height:11px;background:#fff;display:block}
-.logo i+i{margin-left:6px;position:relative}
-.logo i+i::before{content:"";position:absolute;right:100%;top:5px;width:6px;height:2px;background:#fff}
-.logo i:nth-child(2){background:var(--red)}
+.logo{width:40px;height:40px;border-radius:8px;background:#fff;display:block;flex:none}
 .top nav{display:flex;gap:4px}
 .top nav a{white-space:nowrap;text-decoration:none;padding:10px 12px;border-radius:6px;font-weight:600;font-size:15px}
 .top nav a:hover{background:#2a2a2a}
