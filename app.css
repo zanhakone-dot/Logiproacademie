@@ -373,3 +373,23 @@ dialog.share::backdrop{background:#000a}
 .auth:not(.settings){background:#141414 url(icons/connexion.jpg) center 35%/cover no-repeat;position:relative;isolation:isolate;min-height:calc(100vh - 150px);align-content:center}
 .auth:not(.settings)::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(14,14,14,.55) 0%,rgba(14,14,14,.35) 50%,rgba(14,14,14,.65) 100%)}
 .auth:not(.settings) .card{box-shadow:0 20px 60px #0007}
+
+/* paramètres : comptes (administrateur) */
+.admq{display:block;width:100%;font:inherit;font-size:16px;min-height:46px;padding:10px 12px;border-radius:6px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.adml{list-style:none;margin:0;padding:0}
+.adml li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.adml li.is-b .who b{text-decoration:line-through;text-decoration-color:var(--red)}
+.adml .who{display:flex;flex-direction:column;flex:1 1 220px}
+.adml .who small{color:var(--mute);font-size:13.5px;overflow-wrap:anywhere}
+.adml .you{font-style:normal;font-size:12px;background:var(--soft);padding:1px 8px;border-radius:999px;align-self:flex-start}
+.adml .act{display:flex;align-items:center;gap:10px}
+.adml .act .btn{min-height:38px;padding:6px 14px}
+.adml .badge{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px}
+.adml .badge.a{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.adml .badge.b{background:color-mix(in srgb,#e0201b 15%,transparent);color:#e0201b}
+.adml .ask{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:8px}
+.adml .ask:empty{display:none}
+.adml .ask input{flex:1 1 200px;font:inherit;min-height:40px;padding:8px 10px;border-radius:6px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.adml .ask .btn{min-height:40px;padding:6px 14px}
+.msg.blk{border-left-color:#e0201b}
+[dir=rtl] .msg.blk{border-left:0;border-right:4px solid #e0201b}

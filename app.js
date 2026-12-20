@@ -9,6 +9,22 @@ const CFG = window.LOGIPRO || {};
 const sb = (CFG.url && CFG.key && window.supabase) ? window.supabase.createClient(CFG.url, CFG.key, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } }) : null;
 let user = null;
 let recovering = false;
+let isAdmin = false, blockedMsg = '';
+// Statut du compte : administrateur ? bloqué ? (un compte bloqué est déconnecté avec un message)
+async function checkStatus() {
+  isAdmin = false;
+  if (!sb || !user) return false;
+  try { const { data } = await sb.rpc('est_admin'); isAdmin = data === true; } catch (e) {}
+  try {
+    const { data, error } = await sb.rpc('mon_statut');
+    if (!error && data && data.bloque) {
+      blockedMsg = L('blocked_msg') + (data.motif ? ' ' + L('blocked_why', { m: data.motif }) : '');
+      await sb.auth.signOut(); user = null; renderUser();
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
 const LANGS = ['fr', 'en', 'ar'];
 let lang = (() => { try { const l = localStorage.getItem('lsc-lang'); if (LANGS.includes(l)) return l; } catch (e) {} const n = (navigator.language || 'fr').slice(0, 2); return LANGS.includes(n) ? n : 'fr'; })();
 const L = (k, v = {}) => { const d = window.I18N[lang] || window.I18N.fr; let x = d[k] ?? window.I18N.fr[k] ?? k; if (typeof x === 'string') for (const [a, b] of Object.entries(v)) x = x.replace('{' + a + '}', b); return x; };
@@ -408,7 +424,7 @@ function viewAuth(mode, msg) {
   const T = { inscription: L('m_inscription'), connexion: L('m_connexion'), oubli: L('m_oubli'), nouveau: L('m_nouveau') };
   app.innerHTML = `<section class="auth"><div class="card">
     <h1>${T[mode]}</h1>
-    ${msg ? `<p class="msg">${esc(msg)}</p>` : `<p class="note">${L('auth_note')}</p>`}
+    ${blockedMsg && !msg ? `<p class="msg blk"><b>${L('blocked_h')}</b><br>${esc(blockedMsg)}</p>` : msg ? `<p class="msg">${esc(msg)}</p>` : `<p class="note">${L('auth_note')}</p>`}
     ${mode === 'inscription' || mode === 'connexion' ? `<div class="tabs"><button data-m="inscription" class="${mode === 'inscription' ? 'on' : ''}">${L('tab_new')}</button><button data-m="connexion" class="${mode === 'connexion' ? 'on' : ''}">${L('tab_have')}</button></div>` : ''}
     <form id="af" novalidate>
       ${mode === 'inscription' ? `<label>${L('f_name')}<input id="a-nom" autocomplete="name" required></label>` : ''}
@@ -488,6 +504,10 @@ async function viewSettings() {
     ${user && paid.length ? `<div class="card"><h2>${L('st_courses')}</h2><ul class="stc">${paid.map((c, i) => `<li><span><b>${esc(cs(c, 'short'))}</b><small class="${acc[i] ? 'ok' : ''}">${L(acc[i] ? 'st_has' : 'st_not')}</small></span><a class="btn ${acc[i] ? 'red' : 'ghost'}" href="#${c.id}">${L(acc[i] ? 'st_open' : 'st_see')}</a></li>`).join('')}</ul></div>` : ''}
     ${user ? `<div class="card"><h2>${L('st_progress')}</h2><p class="note">${L('st_prog_sub', { n: doneAll })}</p>
       <p class="acc-act" id="rstBox"><button type="button" class="btn ghost" id="rst" ${doneAll ? '' : 'disabled'}>${L('st_reset')}</button></p></div>
+    ${isAdmin ? `<div class="card adm-c" id="admCard"><h2>${L('ad_h')}</h2><p class="note">${L('ad_sub')}</p>
+      <input type="search" id="admQ" class="admq" placeholder="${L('ad_search')}" aria-label="${L('ad_search')}" autocomplete="off">
+      <p class="note" id="admTot"></p><ul class="adml" id="admL"><li class="note">${L('loading')}</li></ul>
+      <p><a href="admin.html">${L('ad_full')} →</a></p></div>` : ''}
     <div class="card"><h2>${L('st_session')}</h2><p class="note">${L('logged_as')} <b>${esc(user.email)}</b></p><button type="button" class="btn ghost" id="out">${L('logout')}</button></div>` : ''}
   </div></section>`;
   bindEyes(app);
@@ -535,7 +555,60 @@ async function viewSettings() {
     };
   }; };
   rstBind();
+  if (isAdmin) adminAccounts();
   document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); toast(L('t_logout')); go('accueil'); });
+}
+
+// Liste des comptes pour l'administrateur, avec blocage / déblocage
+async function adminAccounts() {
+  const ul = document.getElementById('admL'), q = document.getElementById('admQ'), tot = document.getElementById('admTot');
+  if (!ul) return;
+  const [{ data: prof, error }, { data: prog }] = await Promise.all([
+    sb.from('profils').select('id,nom,email,cree_le,bloque,motif').order('cree_le', { ascending: false }),
+    sb.from('progression').select('user_id,lecons')]);
+  if (error) {
+    // Colonne « bloque » absente : le SQL des paramètres n'a pas encore été exécuté
+    ul.innerHTML = `<li class="note">${L('ad_err')}</li>`; return;
+  }
+  const done = {}; (prog || []).forEach(r => { done[r.user_id] = (done[r.user_id] || 0) + (r.lecons || []).length; });
+  const list = prof || [];
+  let shown = 50;
+  const loc = lang === 'ar' ? 'ar' : lang === 'en' ? 'en-GB' : 'fr-FR';
+  const norm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const row = p => `<li data-u="${esc(p.id)}" class="${p.bloque ? 'is-b' : ''}">
+      <span class="who"><b>${esc(p.nom || '—')}</b>${p.id === user.id ? ` <em class="you">${L('ad_you')}</em>` : ''}<small dir="ltr">${esc(p.email || '')}</small>
+        <small>${L('ad_since', { d: p.cree_le ? new Date(p.cree_le).toLocaleDateString(loc) : '—' })} · ${L('ad_lessons', { n: done[p.id] || 0 })}${p.bloque && p.motif ? ' · ' + esc(p.motif) : ''}</small></span>
+      <span class="act"><span class="badge ${p.bloque ? 'b' : 'a'}">${L(p.bloque ? 'ad_blocked' : 'ad_active')}</span>
+        ${p.id === user.id ? '' : `<button type="button" class="btn ${p.bloque ? 'ghost' : 'red'}" data-a="${p.bloque ? 'u' : 'b'}">${L(p.bloque ? 'ad_unblock' : 'ad_block')}</button>`}</span>
+      <span class="ask"></span></li>`;
+  const draw = () => {
+    const v = norm(q.value.trim());
+    const f = v ? list.filter(p => norm(p.nom + ' ' + p.email).includes(v)) : list;
+    tot.textContent = L('ad_total', { n: list.length, b: list.filter(p => p.bloque).length });
+    ul.innerHTML = f.length ? f.slice(0, shown).map(row).join('') + (f.length > shown ? `<li><button type="button" class="btn ghost" id="admMore">${L('ad_more')}</button></li>` : '') : `<li class="note">${L('ad_none')}</li>`;
+  };
+  q.addEventListener('input', () => { shown = 50; draw(); });
+  const act = async (p, b, raison, btn) => {
+    if (btn) btn.disabled = true;
+    const { error: e } = await sb.rpc('admin_bloquer', { uid: p.id, b, raison: raison || null });
+    if (e) { console.warn('admin_bloquer', e); toast(L('ad_err')); if (btn) btn.disabled = false; return; }
+    p.bloque = b; p.motif = b ? (raison || null) : null;
+    toast(L(b ? 'ad_done_b' : 'ad_done_u')); draw();
+  };
+  ul.addEventListener('click', e => {
+    if (e.target.id === 'admMore') { shown += 50; draw(); return; }
+    const li = e.target.closest('li[data-u]'); if (!li) return;
+    const p = list.find(x => x.id === li.dataset.u); if (!p) return;
+    const ask = li.querySelector('.ask');
+    if (e.target.dataset.a === 'u') act(p, false, null, e.target);
+    else if (e.target.dataset.a === 'b') {
+      ask.innerHTML = `<input type="text" maxlength="200" placeholder="${L('ad_reason')}" aria-label="${L('ad_reason')}"><button type="button" class="btn red" data-a="ok">${L('ad_confirm')}</button><button type="button" class="btn ghost" data-a="no">${L('st_cancel')}</button>`;
+      ask.querySelector('input').focus();
+    }
+    else if (e.target.dataset.a === 'ok') act(p, true, ask.querySelector('input').value.trim(), e.target);
+    else if (e.target.dataset.a === 'no') ask.innerHTML = '';
+  });
+  draw();
 }
 
 function bindEyes(root) {
@@ -558,6 +631,8 @@ function frErr(x) {
   return m;
 }
 async function afterLogin() {
+  if (await checkStatus()) { go('connexion'); return; }
+  blockedMsg = '';
   await pullProgress();
   const want = store.get('lsc-want', null); store.set('lsc-want', null);
   go(want || 'formations');
@@ -654,6 +729,7 @@ addEventListener('hashchange', route);
       if (ev === 'PASSWORD_RECOVERY') { recovering = true; viewAuth(); }
       else if (!!was !== !!user && ev === 'SIGNED_OUT') route();
     });
+    if (user && await checkStatus()) location.hash = 'connexion';
     if (user) pullProgress();
   }
   await Promise.race([loadPrices(), new Promise(r => setTimeout(r, 1500))]);
