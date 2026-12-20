@@ -14,32 +14,34 @@
 <meta name="apple-mobile-web-app-title" content="Logipro Académie">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400;100,600;100,800;112,800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400;100,600;100,800;112,800&family=Noto+Kufi+Arabic:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
+<div class="langs" role="group" aria-label="Langue / Language / اللغة"><button data-l="fr" lang="fr">Français</button><button data-l="en" lang="en">English</button><button data-l="ar" lang="ar">العربية</button></div>
 <header class="top">
   <div class="in">
     <a class="brand" href="#accueil"><img class="logo" src="icons/logo-96.png" alt="" width="40" height="40"><span>Logipro Académie</span></a>
     <nav>
-      <a href="#formations">Formations</a>
-      <a href="#installer">Application</a>
+      <a href="#formations" data-t="nav_courses">Formations</a>
+      <a href="#installer" data-t="nav_app">Application</a>
       </nav>
     <div id="acct" class="acct"><a class="btn pill wh" href="#connexion">Connexion</a><a class="btn pill or" href="#compte">Inscription</a></div>
   </div>
 </header>
 <main id="app" tabindex="-1">
-  <p class="loading">Chargement des formations…</p>
+  <p class="loading" data-t="loading">Chargement des formations…</p>
 </main>
 <footer class="foot">
   <div class="in">
-    <p><b>Logipro Académie</b> · Formations BAC+2 à BAC+5 et professionnels · Édition 2026</p>
-    <p>Exemples chiffrés en francs CFA (chiffres d’illustration). Un compte gratuit est demandé pour accéder aux cours ; votre progression vous suit sur tous vos appareils.</p>
+    <p><b>Logipro Académie</b> · <span data-t="foot1">Formations BAC+2 à BAC+5 et professionnels · Édition 2026</span></p>
+    <p data-t="foot2">Un compte gratuit est demandé pour accéder aux cours ; votre progression vous suit sur tous vos appareils.</p>
   </div>
 </footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="vendor/supabase-2.119.2.js"></script>
 <script src="config.js"></script>
+<script src="i18n.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

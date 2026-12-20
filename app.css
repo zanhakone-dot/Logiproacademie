@@ -249,3 +249,20 @@ details.corr>:not(summary){margin-left:16px;margin-right:16px}
 .hero .pills span{background:rgba(255,255,255,.14);backdrop-filter:blur(4px)}
 @media(max-width:700px){.top nav{display:none}.acct .btn{padding:6px 14px;font-size:14px;min-height:40px}.hero .cta .btn{width:100%}}
 @media(max-width:480px){.brand span{display:none}}
+
+/* langues */
+.langs{display:flex;justify-content:center;background:var(--red)}
+.langs button{background:transparent;color:#fff;border-radius:0;min-height:38px;padding:6px 22px;font-size:15px}
+.langs button[aria-pressed=true]{background:#fff;color:#141414}
+[dir=rtl] body{font-family:"Noto Kufi Arabic",Archivo,"Segoe UI",Tahoma,sans-serif}
+[dir=rtl] .doc ul,[dir=rtl] .doc ol,[dir=rtl] .install ol,[dir=rtl] aside.side ul{padding-left:0;padding-right:22px}
+[dir=rtl] .box{border-left:0;border-right:5px solid #141414;border-radius:6px 0 0 6px}
+[dir=rtl] .box.tip{border-right-color:var(--ok)}[dir=rtl] .box.warn{border-right-color:var(--red)}
+[dir=rtl] .doc th{text-align:right}
+[dir=rtl] .tile{border-left:0;border-right:7px solid var(--red-d)}
+[dir=rtl] .chain li+li::before{content:"←";left:auto;right:-18px}
+[dir=rtl] .pw input{padding-right:12px;padding-left:54px}
+[dir=rtl] .pw .eye{right:auto;left:2px;border-radius:6px 0 0 6px}
+[dir=rtl] .flow li+li::before{left:auto;right:22px}
+[dir=rtl] .doc[dir=ltr]{text-align:left}
+[dir=rtl] .hero::before{background:linear-gradient(270deg,rgba(14,14,14,.88) 0%,rgba(14,14,14,.66) 55%,rgba(14,14,14,.35) 100%)}

@@ -1,4 +1,4 @@
-// Cours Logistique — application de cours en ligne (PWA, sans serveur)
+// Logipro Académie — application de cours en ligne (PWA), en français, anglais et arabe
 {
 const app = document.getElementById('app');
 const toastEl = document.getElementById('toast');
@@ -9,6 +9,19 @@ const CFG = window.LOGIPRO || {};
 const sb = (CFG.url && CFG.key && window.supabase) ? window.supabase.createClient(CFG.url, CFG.key, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } }) : null;
 let user = null;
 let recovering = false;
+const LANGS = ['fr', 'en', 'ar'];
+let lang = (() => { try { const l = localStorage.getItem('lsc-lang'); if (LANGS.includes(l)) return l; } catch (e) {} const n = (navigator.language || 'fr').slice(0, 2); return LANGS.includes(n) ? n : 'fr'; })();
+const L = (k, v = {}) => { const d = window.I18N[lang] || window.I18N.fr; let x = d[k] ?? window.I18N.fr[k] ?? k; if (typeof x === 'string') for (const [a, b] of Object.entries(v)) x = x.replace('{' + a + '}', b); return x; };
+const tr = c => (lang !== 'fr' && c.tr && c.tr[lang]) || null;
+const cs = (c, k) => { const t = tr(c); return t ? t[k] : c[k]; };
+const tt = (c, t) => { const x = tr(c); return x ? x.toc[t.n - 1] : t.title; };
+const sec = s => L('sec_' + s);
+function applyLang() {
+  const d = document.documentElement; d.lang = lang; d.dir = L('dir');
+  try { localStorage.setItem('lsc-lang', lang); } catch (e) {}
+  document.querySelectorAll('[data-t]').forEach(e => { e.innerHTML = L(e.dataset.t); });
+  document.querySelectorAll('.langs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === lang));
+}
 
 const EYE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5 19 1 12 1 12a18 18 0 0 1 5.1-5.9M9.9 5.2A9.6 9.6 0 0 1 12 5c7 0 11 7 11 7a18 18 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M1 1l22 22"/></svg>';
@@ -52,18 +65,25 @@ async function getJSON(u) {
   const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json();
 }
 async function course(id) {
-  if (cache[id]) return cache[id];
-  const key = 'lsc-c-' + id;
+  const fr = await courseFile(id, 'fr');
+  if (lang === 'fr') return fr;
+  try { const t = await courseFile(id, lang); return { ...fr, content: t.content, _lang: lang }; }
+  catch (e) { return { ...fr, _fallback: true }; }
+}
+async function courseFile(id, lg) {
+  const ck = id + '.' + lg;
+  if (cache[ck]) return cache[ck];
+  const key = 'lsc-c-' + (lg === 'fr' ? id : ck);
   try {
-    const { data, error } = await sb.storage.from('cours').download(`data/${id}.json`);
+    const { data, error } = await sb.storage.from('cours').download(lg === 'fr' ? `data/${id}.json` : `data/${id}.${lg}.json`);
     if (error) throw error;
     const txt = await data.text();
     try { localStorage.setItem(key, txt); } catch (e) {}
-    return (cache[id] = JSON.parse(txt));
+    return (cache[ck] = JSON.parse(txt));
   } catch (e) {
     const off = (() => { try { return localStorage.getItem(key); } catch (x) { return null; } })();
-    if (off) return (cache[id] = JSON.parse(off));
-    throw new Error('ce cours n’est pas encore disponible');
+    if (off) return (cache[ck] = JSON.parse(off));
+    throw new Error(L('e_course'));
   }
 }
 
@@ -73,63 +93,59 @@ function viewHome() {
   const lc = last && catalogue.find(c => c.id === last.c);
   const totalL = catalogue.reduce((a, c) => a + c.lessons, 0);
   const exo = catalogue.reduce((a, c) => a + c.toc.filter(t => t.sec === 'Exercices corrigés' && !/^Présentation/.test(t.title)).length, 0);
-  document.title = 'Logipro Académie — Cours de logistique en ligne';
+  document.title = L('site_title');
   app.innerHTML = `
   <section class="hero"><div class="in">
       <span class="bar" aria-hidden="true"></span>
-      <h1>Se former. Progresser. Faire avancer la supply chain.</h1>
-      <p class="l">Formations en ligne en logistique, transport et supply chain, du BAC+2 au BAC+5 et pour les professionnels.</p>
+      <h1>${L('hero_title')}</h1>
+      <p class="l">${L('hero_sub')}</p>
       <div class="cta">
-        ${user ? (lc ? `<a class="btn pill or" href="#${lc.id}-${last.n}">Reprendre : ${esc(lc.short)}</a>` : `<a class="btn pill or" href="#bases">Commencer par les bases</a>`) : `<a class="btn pill or" href="#compte">Créer mon compte gratuit</a>`}
-        <a class="btn pill wh" href="#formations">Parcourir les formations</a>
+        ${user ? (lc ? `<a class="btn pill or" href="#${lc.id}-${last.n}">${L('cta_resume', { x: esc(cs(lc, 'short')) })}</a>` : `<a class="btn pill or" href="#bases">${L('cta_start')}</a>`) : `<a class="btn pill or" href="#compte">${L('cta_signup')}</a>`}
+        <a class="btn pill wh" href="#formations">${L('cta_browse')}</a>
       </div>
-      <div class="pills"><span>${catalogue.length} formations</span><span>${totalL} leçons</span><span>${exo} exercices corrigés</span><span>Accès hors ligne</span></div>
+      <div class="pills"><span>${L('n_courses', { n: catalogue.length })}</span><span>${L('n_lessons', { n: totalL })}</span><span>${L('n_exercises', { n: exo })}</span><span>${L('offline')}</span></div>
   </div></section>
 
   <section class="band" id="formations"><div class="in">
-    <h2>Les formations</h2>
-    <p class="sub">Chaque formation suit le même parcours : le cours principal par chapitres, trois modules complémentaires, puis les exercices corrigés pour s’entraîner.</p>
-    <form class="search" id="sf" role="search"><input id="q" type="search" placeholder="Chercher une leçon : Wilson, Incoterms, kanban, TCO…" aria-label="Chercher une leçon" autocomplete="off"></form>
+    <h2>${L('courses_h')}</h2>
+    <p class="sub">${L('courses_sub')}</p>
+    <form class="search" id="sf" role="search"><input id="q" type="search" placeholder="${L('search_ph')}" aria-label="${L('search_label')}" autocomplete="off"></form>
     <ul class="results" id="res"></ul>
     <div class="grid">${catalogue.map(c => card(c)).join('')}</div>
   </div></section>
 
   <section class="band alt"><div class="in">
-    <h2>Comment ça marche</h2>
-    <p class="sub">Un parcours progressif, du niveau BAC+2 aux approfondissements BAC+4/5.</p>
-    <div class="how">
-      <div><b>1</b><h3>Lire le cours</h3><p>Chaque chapitre est une leçon courte, lisible sur téléphone, avec tableaux, schémas et encadrés « À retenir ».</p></div>
-      <div><b>2</b><h3>Approfondir</h3><p>Trois modules complémentaires par formation, avec des exemples chiffrés en francs CFA.</p></div>
-      <div><b>3</b><h3>S’entraîner</h3><p>Des exercices corrigés : la correction reste masquée jusqu’à ce que vous l’ouvriez.</p></div>
-      <div><b>4</b><h3>Mettre en pratique</h3><p>Tableaux de bord Excel, présentations PowerPoint et supports PDF à télécharger.</p></div>
-    </div>
+    <h2>${L('how_h')}</h2>
+    <p class="sub">${L('how_sub')}</p>
+    <div class="how">${L('how').map(([h, p], i) => `<div><b>${i + 1}</b><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
   </div></section>
 
   <section class="band" id="installer"><div class="in install">
     <div>
-      <h2>L’application sur votre téléphone</h2>
-      <p class="sub">Le site s’installe comme une application : icône sur l’écran d’accueil, plein écran, et lecture des cours même sans connexion.</p>
+      <h2>${L('app_h')}</h2>
+      <p class="sub">${L('app_sub')}</p>
       <p id="instbtn"></p>
-      <h3>Sur Android (Chrome)</h3>
-      <ol><li>Ouvrez le site dans Chrome.</li><li>Touchez le menu ⋮ puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».</li></ol>
-      <h3>Sur iPhone (Safari)</h3>
-      <ol><li>Ouvrez le site dans Safari.</li><li>Touchez le bouton Partager, puis « Sur l’écran d’accueil ».</li></ol>
+      <h3>${L('android_h')}</h3>
+      <ol>${L('android').map(x => `<li>${x}</li>`).join('')}</ol>
+      <h3>${L('iphone_h')}</h3>
+      <ol>${L('iphone').map(x => `<li>${x}</li>`).join('')}</ol>
     </div>
-    <div class="phone" aria-hidden="true"><div class="scr"><div class="bar">Logistique et<br>Supply Chain</div>
-      ${catalogue.slice(0, 6).map((c, i) => `<div class="row">${esc(c.short)}<i style="--w:${[72, 40, 18, 55, 0, 25][i]}%"></i></div>`).join('')}
+    <div class="phone" aria-hidden="true"><div class="scr"><div class="bar">${L('phone_bar')}</div>
+      ${catalogue.slice(0, 6).map((c, i) => `<div class="row">${esc(cs(c, 'short'))}<i style="--w:${[72, 40, 18, 55, 0, 25][i]}%"></i></div>`).join('')}
     </div></div>
   </div></section>`;
   const res = document.getElementById('res'), q = document.getElementById('q');
   document.getElementById('sf').addEventListener('submit', e => e.preventDefault());
+  const norm = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   q.addEventListener('input', () => {
-    const v = q.value.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const v = norm(q.value.trim());
     if (v.length < 2) { res.innerHTML = ''; return; }
     const hits = [];
     catalogue.forEach(c => c.toc.forEach(t => {
-      if ((t.title + ' ' + t.sec).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(v)) hits.push([c, t]);
+      if (norm(t.title + ' ' + tt(c, t) + ' ' + sec(t.sec)).includes(v)) hits.push([c, t]);
     }));
-    res.innerHTML = hits.length ? hits.slice(0, 12).map(([c, t]) => `<li><a href="#${c.id}-${t.n}">${esc(t.title)}<small>${esc(c.short)} · ${esc(t.sec)}</small></a></li>`).join('')
-      : '<li class="note">Aucune leçon ne correspond. Essayez un autre mot.</li>';
+    res.innerHTML = hits.length ? hits.slice(0, 12).map(([c, t]) => `<li><a href="#${c.id}-${t.n}">${esc(tt(c, t))}<small>${esc(cs(c, 'short'))} · ${esc(sec(t.sec))}</small></a></li>`).join('')
+      : `<li class="note">${L('no_result')}</li>`;
   });
   renderInstall();
 }
@@ -137,11 +153,11 @@ function viewHome() {
 function card(c) {
   const p = pct(c);
   return `<a class="course" href="#${c.id}">
-    <div class="hd">${ICONS[c.icon]}<h3>${esc(c.short)}</h3></div>
-    <p>${esc(c.subtitle)}</p>
-    <div class="meta"><span>${c.lessons} leçons</span><span>${dur(c.min)} de lecture</span><span>${esc(c.level)}</span></div>
-    <div class="prog" aria-label="Progression ${p} %"><i style="width:${p}%"></i></div>
-    <div class="ft"><span>${p ? p + ' % terminé' : 'Pas encore commencé'}</span><span>${p ? 'Continuer →' : 'Commencer →'}</span></div>
+    <div class="hd">${ICONS[c.icon]}<h3>${esc(cs(c, 'short'))}</h3></div>
+    <p>${esc(cs(c, 'subtitle'))}</p>
+    <div class="meta"><span>${L('lessons', { n: c.lessons })}</span><span>${L('reading', { d: dur(c.min) })}</span><span>${esc(cs(c, 'level'))}</span></div>
+    <div class="prog" aria-label="${p} %"><i style="width:${p}%"></i></div>
+    <div class="ft"><span>${p ? L('pct_done', { p }) : L('not_started')}</span><span>${p ? L('cont') : L('start')}</span></div>
   </a>`;
 }
 
@@ -150,104 +166,107 @@ async function viewCourse(id) {
   const c = await course(id);
   const ds = doneSet(id), p = pct(meta);
   const next = c.toc.find(t => !ds.has(t.n)) || c.toc[0];
-  document.title = c.short + ' — Logipro Académie';
+  document.title = cs(meta, 'short') + ' — Logipro Académie';
   const secs = [...new Set(c.toc.map(t => t.sec))];
+  const fl = f => { const k = f.f.split('/').pop().slice(0, 2); if (+k >= 5) { const m = meta.toc.filter(t => t.sec === 'Modules complémentaires')[+k - 5]; return m ? tt(meta, m) : f.t; } return L('f_' + k); };
   app.innerHTML = `
   <section class="chead"><div class="in">
     <div>
-      <p class="crumb"><a href="#accueil">Formations</a> / ${esc(c.short)}</p>
-      <h1>${esc(c.title)}</h1>
-      <p class="l">${esc(c.subtitle)}</p>
-      <div class="meta"><span>${c.lessons} leçons</span><span>${dur(c.min)} de lecture</span><span>${esc(c.level)}</span><span>${ds.size} leçon${ds.size > 1 ? 's' : ''} terminée${ds.size > 1 ? 's' : ''}</span></div>
+      <p class="crumb"><a href="#formations">${L('nav_courses')}</a> / ${esc(cs(meta, 'short'))}</p>
+      <h1>${esc(cs(meta, 'title'))}</h1>
+      <p class="l">${esc(cs(meta, 'subtitle'))}</p>
+      <div class="meta"><span>${L('lessons', { n: c.lessons })}</span><span>${L('reading', { d: dur(c.min) })}</span><span>${esc(cs(meta, 'level'))}</span><span>${L('done_n', { n: ds.size })}</span></div>
       <div class="prog"><i style="width:${p}%"></i></div>
-      <a class="btn red" href="#${id}-${next.n}">${ds.size ? 'Continuer' : 'Commencer'} : ${esc(next.title)}</a>
+      <a class="btn red" href="#${id}-${next.n}">${L(ds.size ? 'btn_continue' : 'btn_start', { x: esc(tt(meta, next)) })}</a>
     </div>
-    <ol class="flow">${c.chain.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+    <ol class="flow">${cs(meta, 'chain').map(x => `<li>${esc(x)}</li>`).join('')}</ol>
   </div></section>
   <div class="in cbody">
-    <div>${secs.map(s => `<section class="sec"><h2>${esc(s)}</h2><ul class="lessons">${c.toc.filter(t => t.sec === s).map(t => `
-      <li class="${ds.has(t.n) ? 'done' : ''}"><a href="#${id}-${t.n}"><span class="dot">${ds.has(t.n) ? '✓' : t.n}</span><span class="t">${esc(t.title)}</span><span class="m">${t.min} min</span></a></li>`).join('')}</ul></section>`).join('')}
+    <div>${secs.map(s => `<section class="sec"><h2>${esc(sec(s))}</h2><ul class="lessons">${c.toc.filter(t => t.sec === s).map(t => `
+      <li class="${ds.has(t.n) ? 'done' : ''}"><a href="#${id}-${t.n}"><span class="dot">${ds.has(t.n) ? '✓' : t.n}</span><span class="t">${esc(tt(meta, t))}</span><span class="m">${t.min} min</span></a></li>`).join('')}</ul></section>`).join('')}
     </div>
     <aside class="side">
-      <h3>Supports à télécharger</h3>
-      <ul class="files">${c.files.map(f => `<li><a href="#${id}" data-f="${esc(f.f)}"><span class="ty ${esc(f.k)}">${f.k === 'PowerPoint' ? 'PPT' : esc(f.k)}</span><span>${esc(f.t)}<small>${esc(f.k)} · ${f.kb} Ko</small></span></a></li>`).join('')}</ul>
-      <p class="note" id="fnote"></p>
-      <h3 style="margin-top:26px">Au programme</h3>
-      <ul>${c.items.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
+      <h3>${L('downloads')}</h3>
+      <ul class="files">${c.files.map(f => `<li><a href="#${id}" data-f="${esc(f.f)}"><span class="ty ${esc(f.k)}">${f.k === 'PowerPoint' ? 'PPT' : esc(f.k)}</span><span>${esc(fl(f))}<small>${esc(f.k)} · ${f.kb} ${L('kb')}</small></span></a></li>`).join('')}</ul>
+      <p class="note">${L('files_fr')}</p>
+      <h3 style="margin-top:26px">${L('program')}</h3>
+      <ul>${cs(meta, 'items').map(x => `<li>${esc(x)}</li>`).join('')}</ul>
     </aside>
   </div>`;
   document.querySelectorAll('.files a').forEach(a => a.addEventListener('click', async e => {
     e.preventDefault();
     const { data, error } = await sb.storage.from('cours').createSignedUrl(a.dataset.f, 600, { download: true });
-    if (error || !data) { toast('Fichier indisponible pour le moment'); return; }
+    if (error || !data) { toast(L('file_na')); return; }
     location.href = data.signedUrl;
   }));
 }
 
-
 async function viewLesson(id, n) {
+  const meta = catalogue.find(c => c.id === id);
   const c = await course(id);
   const t = c.toc.find(x => x.n === n);
   if (!t) return go(id);
-  const body = c.content.find(x => x.n === n).html;
+  const body = (c.content.find(x => x.n === n) || {}).html || '';
   const ds = doneSet(id);
   const prev = c.toc.find(x => x.n === n - 1), next = c.toc.find(x => x.n === n + 1);
   store.set('lsc-last', { c: id, n });
-  document.title = t.title + ' — ' + c.short;
+  document.title = tt(meta, t) + ' — ' + cs(meta, 'short');
   let s0 = '';
-  const toc = c.toc.map(x => { const h = x.sec !== s0 ? `<div class="s">${esc(s0 = x.sec)}</div>` : ''; return h + `<a href="#${id}-${x.n}" class="${x.n === n ? 'cur' : ''} ${ds.has(x.n) ? 'done' : ''}">${esc(x.title)}</a>`; }).join('');
+  const toc = c.toc.map(x => { const h = x.sec !== s0 ? `<div class="s">${esc(sec(s0 = x.sec))}</div>` : ''; return h + `<a href="#${id}-${x.n}" class="${x.n === n ? 'cur' : ''} ${ds.has(x.n) ? 'done' : ''}">${esc(tt(meta, x))}</a>`; }).join('');
+  const fb = c._fallback;
   app.innerHTML = `<div class="in reader">
-    <nav class="toc" aria-label="Sommaire"><h3><a href="#${id}" style="text-decoration:none">${esc(c.short)}</a></h3>${toc}</nav>
+    <nav class="toc" aria-label="${L('toc')}"><h3><a href="#${id}" style="text-decoration:none">${esc(cs(meta, 'short'))}</a></h3>${toc}</nav>
     <article>
-      <div class="mtoc"><label class="note" for="jump">Aller à une leçon</label>
-        <select id="jump">${c.toc.map(x => `<option value="${x.n}" ${x.n === n ? 'selected' : ''}>${ds.has(x.n) ? '✓ ' : ''}${esc(x.title)}</option>`).join('')}</select></div>
-      <p class="crumb"><a href="#accueil">Formations</a> / <a href="#${id}">${esc(c.short)}</a> / ${esc(t.sec)}</p>
-      <h1>${esc(t.title)}</h1>
-      <div class="lmeta"><span>Leçon ${n} sur ${c.lessons}</span><span>${t.min} min de lecture</span>${ds.has(n) ? '<span style="color:var(--ok);font-weight:700">✓ Terminée</span>' : ''}</div>
-      <div class="doc">${body}</div>
+      <div class="mtoc"><label class="note" for="jump">${L('jump')}</label>
+        <select id="jump">${c.toc.map(x => `<option value="${x.n}" ${x.n === n ? 'selected' : ''}>${ds.has(x.n) ? '✓ ' : ''}${esc(tt(meta, x))}</option>`).join('')}</select></div>
+      <p class="crumb"><a href="#formations">${L('nav_courses')}</a> / <a href="#${id}">${esc(cs(meta, 'short'))}</a> / ${esc(sec(t.sec))}</p>
+      <h1>${esc(tt(meta, t))}</h1>
+      <div class="lmeta"><span>${L('lesson_of', { n, t: c.lessons })}</span><span>${L('min_read', { m: t.min })}</span>${ds.has(n) ? `<span style="color:var(--ok);font-weight:700">${L('done')}</span>` : ''}</div>
+      ${fb ? `<p class="msg">${L('not_translated')}</p>` : ''}
+      <div class="doc" ${fb ? 'lang="fr" dir="ltr"' : ''}>${body}</div>
       <div class="nav2">
-        ${prev ? `<a class="btn ghost" href="#${id}-${prev.n}">← Précédente</a>` : ''}
+        ${prev ? `<a class="btn ghost" href="#${id}-${prev.n}">${L('prev')}</a>` : ''}
         <span class="grow"></span>
-        <button class="btn ${ds.has(n) ? 'ghost' : 'red'}" id="mark">${ds.has(n) ? 'Marquer comme non terminée' : next ? 'Terminer et passer à la suivante →' : 'Terminer la formation'}</button>
+        <button class="btn ${ds.has(n) ? 'ghost' : 'red'}" id="mark">${ds.has(n) ? L('unmark') : next ? L('finish_next') : L('finish_course')}</button>
       </div>
     </article>
   </div>`;
   document.getElementById('jump').addEventListener('change', e => go(`${id}-${e.target.value}`));
   document.getElementById('mark').addEventListener('click', () => {
-    if (ds.has(n)) { setDone(id, n, false); toast('Leçon marquée comme non terminée'); viewLesson(id, n); return; }
+    if (ds.has(n)) { setDone(id, n, false); toast(L('t_unmarked')); viewLesson(id, n); return; }
     setDone(id, n, true);
-    if (next) { toast('Leçon terminée ✓'); go(`${id}-${next.n}`); }
-    else { toast('Bravo, formation parcourue jusqu’au bout !'); go(id); }
+    if (next) { toast(L('t_done')); go(`${id}-${next.n}`); }
+    else { toast(L('t_bravo')); go(id); }
   });
   const cur = document.querySelector('.toc a.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
 
 function viewAuth(mode, msg) {
-  document.title = 'Mon compte — Logipro Académie';
-  if (!sb) { app.innerHTML = '<p class="loading">Les comptes ne sont pas encore activés sur ce site.</p>'; return; }
+  document.title = L('acc_title') + ' — Logipro Académie';
+  if (!sb) { app.innerHTML = `<p class="loading">${L('acc_off')}</p>`; return; }
   if (user && !recovering) {
-    app.innerHTML = `<section class="auth"><div class="card"><h1>Mon compte</h1>
-      <p>Connecté en tant que <b>${esc(user.user_metadata?.nom || user.email)}</b><br><span class="note">${esc(user.email)}</span></p>
-      <p><a class="btn red" href="#formations">Voir les formations</a></p>
-      <button class="btn ghost" id="out">Se déconnecter</button></div></section>`;
-    document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); toast('Vous êtes déconnecté'); go('accueil'); });
+    app.innerHTML = `<section class="auth"><div class="card"><h1>${L('acc_title')}</h1>
+      <p>${L('logged_as')} <b>${esc(user.user_metadata?.nom || user.email)}</b><br><span class="note">${esc(user.email)}</span></p>
+      <p><a class="btn red" href="#formations">${L('see_courses')}</a></p>
+      <button class="btn ghost" id="out">${L('logout')}</button></div></section>`;
+    document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); toast(L('t_logout')); go('accueil'); });
     return;
   }
   mode = recovering ? 'nouveau' : (mode || 'inscription');
-  const T = { inscription: 'Créer un compte', connexion: 'Se connecter', oubli: 'Mot de passe oublié', nouveau: 'Nouveau mot de passe' };
+  const T = { inscription: L('m_inscription'), connexion: L('m_connexion'), oubli: L('m_oubli'), nouveau: L('m_nouveau') };
   app.innerHTML = `<section class="auth"><div class="card">
     <h1>${T[mode]}</h1>
-    ${msg ? `<p class="msg">${esc(msg)}</p>` : '<p class="note">Un compte gratuit est nécessaire pour suivre les cours. Votre progression est conservée sur tous vos appareils.</p>'}
-    ${mode === 'inscription' || mode === 'connexion' ? `<div class="tabs"><button data-m="inscription" class="${mode === 'inscription' ? 'on' : ''}">Créer un compte</button><button data-m="connexion" class="${mode === 'connexion' ? 'on' : ''}">J’ai déjà un compte</button></div>` : ''}
+    ${msg ? `<p class="msg">${esc(msg)}</p>` : `<p class="note">${L('auth_note')}</p>`}
+    ${mode === 'inscription' || mode === 'connexion' ? `<div class="tabs"><button data-m="inscription" class="${mode === 'inscription' ? 'on' : ''}">${L('tab_new')}</button><button data-m="connexion" class="${mode === 'connexion' ? 'on' : ''}">${L('tab_have')}</button></div>` : ''}
     <form id="af" novalidate>
-      ${mode === 'inscription' ? '<label>Nom et prénom<input id="a-nom" autocomplete="name" required></label>' : ''}
-      ${mode !== 'nouveau' ? '<label>Adresse e-mail<input id="a-mail" type="email" autocomplete="email" required></label>' : ''}
-      ${mode !== 'oubli' ? `<label for="a-pw">Mot de passe</label><div class="pw"><input id="a-pw" type="password" autocomplete="${mode === 'connexion' ? 'current-password' : 'new-password'}" minlength="6" required><button type="button" class="eye" aria-label="Afficher le mot de passe" aria-pressed="false">${EYE}</button></div>` : ''}
+      ${mode === 'inscription' ? `<label>${L('f_name')}<input id="a-nom" autocomplete="name" required></label>` : ''}
+      ${mode !== 'nouveau' ? `<label>${L('f_mail')}<input id="a-mail" type="email" autocomplete="email" required></label>` : ''}
+      ${mode !== 'oubli' ? `<label for="a-pw">${L('f_pw')}</label><div class="pw"><input id="a-pw" type="password" autocomplete="${mode === 'connexion' ? 'current-password' : 'new-password'}" minlength="6" required><button type="button" class="eye" aria-label="${L('show_pw')}" aria-pressed="false">${EYE}</button></div>` : ''}
       <p class="err" id="aerr" role="alert"></p>
-      <button class="btn red" type="submit">${mode === 'oubli' ? 'Recevoir le lien' : T[mode]}</button>
+      <button class="btn red" type="submit">${mode === 'oubli' ? L('get_link') : T[mode]}</button>
     </form>
-    ${mode === 'connexion' ? '<p><a href="#" id="forgot">Mot de passe oublié ?</a></p>' : ''}
-    ${mode === 'oubli' ? '<p><a href="#" data-m="connexion">← Retour à la connexion</a></p>' : ''}
+    ${mode === 'connexion' ? `<p><a href="#" id="forgot">${L('forgot')}</a></p>` : ''}
+    ${mode === 'oubli' ? `<p><a href="#" data-m="connexion">${L('back_login')}</a></p>` : ''}
   </div></section>`;
   app.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); viewAuth(b.dataset.m); }));
   document.getElementById('forgot')?.addEventListener('click', e => { e.preventDefault(); viewAuth('oubli'); });
@@ -259,23 +278,23 @@ function viewAuth(mode, msg) {
     const btn = e.target.querySelector('button'); btn.disabled = true;
     try {
       if (mode === 'inscription') {
-        if (!v('a-nom')) throw new Error('Indiquez votre nom.');
+        if (!v('a-nom')) throw new Error(L('e_name'));
         const { data, error } = await sb.auth.signUp({ email: v('a-mail'), password: v('a-pw'), options: { data: { nom: v('a-nom') }, emailRedirectTo: location.origin + location.pathname } });
         if (error) throw error;
-        if (!data.session) { viewAuth('connexion', 'Compte créé. Ouvrez l’e-mail de confirmation que vous venez de recevoir, puis connectez-vous.'); return; }
-        toast('Bienvenue !'); afterLogin();
+        if (!data.session) { viewAuth('connexion', L('created_confirm')); return; }
+        toast(L('welcome')); afterLogin();
       } else if (mode === 'connexion') {
         const { error } = await sb.auth.signInWithPassword({ email: v('a-mail'), password: v('a-pw') });
         if (error) throw error;
-        toast('Connexion réussie'); afterLogin();
+        toast(L('t_login')); afterLogin();
       } else if (mode === 'oubli') {
         const { error } = await sb.auth.resetPasswordForEmail(v('a-mail'), { redirectTo: location.origin + location.pathname });
         if (error) throw error;
-        viewAuth('connexion', 'Si un compte existe pour cette adresse, un lien pour changer le mot de passe vient d’être envoyé.');
+        viewAuth('connexion', L('reset_sent'));
       } else {
         const { error } = await sb.auth.updateUser({ password: v('a-pw') });
         if (error) throw error;
-        recovering = false; toast('Mot de passe modifié'); afterLogin();
+        recovering = false; toast(L('pw_changed')); afterLogin();
       }
     } catch (x) { err.textContent = frErr(x); }
     finally { btn.disabled = false; }
@@ -286,18 +305,18 @@ function bindEyes(root) {
     const i = b.previousElementSibling, show = i.type === 'password';
     i.type = show ? 'text' : 'password';
     b.innerHTML = show ? EYE_OFF : EYE;
-    b.setAttribute('aria-pressed', show); b.setAttribute('aria-label', show ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+    b.setAttribute('aria-pressed', show); b.setAttribute('aria-label', show ? L('hide_pw') : L('show_pw'));
     i.focus();
   }));
 }
 function frErr(x) {
   const m = (x && x.message) || String(x);
-  if (/Invalid login/i.test(m)) return 'E-mail ou mot de passe incorrect.';
-  if (/already registered|already exists/i.test(m)) return 'Un compte existe déjà avec cet e-mail. Choisissez « J’ai déjà un compte ».';
-  if (/Password should be|at least 6/i.test(m)) return 'Le mot de passe doit contenir au moins 6 caractères.';
-  if (/valid email|invalid format|Unable to validate email/i.test(m)) return 'Adresse e-mail invalide.';
-  if (/Email not confirmed/i.test(m)) return 'Confirmez d’abord votre adresse avec le lien reçu par e-mail.';
-  if (/rate limit|too many/i.test(m)) return 'Trop de tentatives. Réessayez dans quelques minutes.';
+  if (/Invalid login/i.test(m)) return L('e_login');
+  if (/already registered|already exists/i.test(m)) return L('e_exists');
+  if (/Password should be|at least 6/i.test(m)) return L('e_pw');
+  if (/valid email|invalid format|Unable to validate email/i.test(m)) return L('e_mail');
+  if (/Email not confirmed/i.test(m)) return L('e_confirm');
+  if (/rate limit|too many/i.test(m)) return L('e_rate');
   return m;
 }
 async function afterLogin() {
@@ -307,8 +326,8 @@ async function afterLogin() {
 }
 function renderUser() {
   const a = document.getElementById('acct'); if (!a) return;
-  a.innerHTML = user ? `<a class="btn pill or" href="#compte">${esc((user.user_metadata?.nom || 'Mon compte').split(' ')[0])}</a>`
-    : '<a class="btn pill wh" href="#connexion">Connexion</a><a class="btn pill or" href="#compte">Inscription</a>';
+  a.innerHTML = user ? `<a class="btn pill or" href="#compte">${esc((user.user_metadata?.nom || L('my_account')).split(' ')[0])}</a>`
+    : `<a class="btn pill wh" href="#connexion">${L('login')}</a><a class="btn pill or" href="#compte">${L('signup')}</a>`;
 }
 
 function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
@@ -330,19 +349,19 @@ async function route() {
       else window.scrollTo(0, 0);
     }
   } catch (e) {
-    app.innerHTML = `<p class="loading">Impossible de charger ce contenu : ${esc(e.message)}. Vérifiez votre connexion puis rechargez la page.</p>`;
+    app.innerHTML = `<p class="loading">${L('e_load', { x: esc(e.message) })}</p>`;
   }
 }
 
 function renderInstall() {
   const el = document.getElementById('instbtn'); if (!el) return;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (standalone) { el.innerHTML = '<b>L’application est installée sur cet appareil.</b>'; return; }
+  if (standalone) { el.innerHTML = `<b>${L('installed')}</b>`; return; }
   if (installEvt) {
-    el.innerHTML = '<button class="btn red" id="inst">Installer l’application</button>';
+    el.innerHTML = `<button class="btn red" id="inst">${L('install_btn')}</button>`;
     document.getElementById('inst').addEventListener('click', async () => {
       installEvt.prompt(); const r = await installEvt.userChoice; installEvt = null;
-      if (r.outcome === 'accepted') toast('Application installée'); renderInstall();
+      if (r.outcome === 'accepted') toast(L('app_installed')); renderInstall();
     });
   } else el.innerHTML = '';
 }
@@ -360,6 +379,8 @@ addEventListener('hashchange', route);
     });
     if (user) pullProgress();
   }
+  applyLang();
+  document.querySelectorAll('.langs button').forEach(b => b.addEventListener('click', () => { lang = b.dataset.l; applyLang(); renderUser(); route(); }));
   renderUser();
   route();
 })();
