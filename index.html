@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Logipro Académie — Cours de logistique en ligne</title>
+<meta name="claude:search" content="Plateforme de cours en ligne en logistique et supply chain : six formations (bases de la logistique, distribution, stock et entrepôt, achats en industrie, moyens généraux, flotte automobile) découpées en leçons, modules et exercices corrigés. L'apprenant choisit une formation, lit les leçons sur ordinateur ou téléphone, coche sa progression et télécharge les supports. Rouge, noir et gris chaud, à la manière d'un catalogue de formation ou d'une application d'e-learning installable.">
+<meta name="description" content="Six formations complètes en logistique et supply chain, niveau BAC+2 à BAC+5 : cours, modules, exercices corrigés, tableaux de bord Excel et présentations.">
+<meta name="theme-color" content="#c8361f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Logipro Académie">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400;100,600;100,800;112,800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <div class="in">
+    <a class="brand" href="#accueil"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span><span>Logipro Académie</span></a>
+    <nav>
+      <a href="#accueil">Formations</a>
+      <a href="#installer">Application</a>
+      <a href="#compte" id="acct" class="acct">Se connecter</a>
+    </nav>
+  </div>
+</header>
+<main id="app" tabindex="-1">
+  <p class="loading">Chargement des formations…</p>
+</main>
+<footer class="foot">
+  <div class="in">
+    <p><b>Logipro Académie</b> · Formations BAC+2 à BAC+5 et professionnels · Édition 2026</p>
+    <p>Exemples chiffrés en francs CFA (chiffres d’illustration). Un compte gratuit est demandé pour accéder aux cours ; votre progression vous suit sur tous vos appareils.</p>
+  </div>
+</footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="vendor/supabase-2.119.2.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
