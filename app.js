@@ -478,6 +478,10 @@ addEventListener('hashchange', route);
 })();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {
-  navigator.serviceWorker?.register('sw.js').catch(() => {});
+  const hadSW = !!navigator.serviceWorker?.controller;
+  navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
+  // Nouvelle version mise en ligne : on recharge une fois pour l'afficher tout de suite.
+  let reloaded = false;
+  navigator.serviceWorker?.addEventListener('controllerchange', () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
 }
 }
