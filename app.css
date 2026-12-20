@@ -369,3 +369,7 @@ dialog.share::backdrop{background:#000a}
 .stc li span{display:flex;flex-direction:column}
 .stc small{color:var(--mute)}.stc small.ok{color:var(--ok);font-weight:700}
 .btn:disabled{opacity:.5;cursor:default}
+/* page de connexion : photo en arrière-plan */
+.auth:not(.settings){background:#141414 url(icons/connexion.jpg) center 30%/cover no-repeat;position:relative;isolation:isolate;min-height:calc(100vh - 150px);align-content:center}
+.auth:not(.settings)::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(14,14,14,.55) 0%,rgba(14,14,14,.35) 50%,rgba(14,14,14,.65) 100%)}
+.auth:not(.settings) .card{box-shadow:0 20px 60px #0007}
