@@ -261,7 +261,7 @@ details.corr>:not(summary){margin-left:16px;margin-right:16px}
 .btn.pill.or{background:var(--red);color:#fff}
 .btn.pill.or:hover{background:var(--red-d)}
 .btn.pill.wh{background:#fff;color:#141414}
-.hero{background:#141414 url(icons/hero.jpg) center 30%/cover no-repeat;position:relative;isolation:isolate}
+.hero{background:#141414 url(icons/hero.jpg) center 20%/cover no-repeat;position:relative;isolation:isolate}
 .hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,14,14,.88) 0%,rgba(14,14,14,.66) 55%,rgba(14,14,14,.35) 100%)}
 .hero .in{display:block;min-height:min(78vh,640px);padding-top:clamp(56px,12vh,120px);padding-bottom:64px}
 .hero .bar{display:block;width:72px;height:4px;background:var(--red);margin-bottom:22px}
