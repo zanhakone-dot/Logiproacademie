@@ -17,6 +17,14 @@
 table{border-collapse:collapse;width:100%;font-size:14.5px}
 th{background:#141414;color:#fff;text-align:left;padding:8px 10px}
 td{padding:8px 10px;border-top:1px solid var(--line)}
+.sw{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:1px;height:1px}
+.sw i{width:42px;height:24px;border-radius:12px;background:#c9c2ba;position:relative;transition:background .15s;flex:none}
+.sw i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked+i{background:#2e7d32}
+.sw input:checked+i::after{left:21px}
+.sw input:focus-visible+i{outline:3px solid var(--red);outline-offset:2px}
+.sw small{font-size:13px;color:var(--mute);min-width:4.5em}
 </style>
 </head>
 <body>
@@ -42,7 +50,27 @@ function login(msg) {
   });
 }
 
+let NOMS = {};
+function bindAccess(list, payantes, achats) {
+  const q = document.getElementById('q');
+  q.addEventListener('input', () => { const v = q.value.trim().toLowerCase(); root.querySelectorAll('tr[data-s]').forEach(r => { r.hidden = v && !r.dataset.s.includes(v); }); });
+  root.querySelectorAll('.sw input').forEach(cb => cb.addEventListener('change', async () => {
+    const u = cb.dataset.u, c = cb.dataset.c, lab = cb.parentNode.querySelector('small');
+    const x = achats.find(y => y.user_id === u && y.cours === c);
+    if (!cb.checked && x && x.source !== 'manuel' && !confirm('Cet accès a été payé. Le bloquer quand même ?')) { cb.checked = true; return; }
+    cb.disabled = true;
+    const { error } = cb.checked
+      ? await sb.from('achats').upsert({ user_id: u, cours: c, source: 'manuel' }, { onConflict: 'user_id,cours' })
+      : await sb.from('achats').delete().eq('user_id', u).eq('cours', c);
+    cb.disabled = false;
+    if (error) { alert('Erreur : ' + error.message); cb.checked = !cb.checked; return; }
+    if (cb.checked) { achats.push({ user_id: u, cours: c, source: 'manuel' }); lab.textContent = 'manuel'; }
+    else { achats.splice(achats.indexOf(x), 1); lab.textContent = 'bloqué'; }
+  }));
+}
+
 async function show() {
+  try { (await (await fetch('data/catalogue.json', { cache: 'no-cache' })).json()).forEach(c => { NOMS[c.id] = c.short; }); } catch (e) {}
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return login();
   const { data: prof, error } = await sb.from('profils').select('id,nom,email,cree_le').order('cree_le', { ascending: false });
@@ -56,17 +84,11 @@ async function show() {
   <section><h2>Inscrits</h2>
     ${list.length <= 1 && !error ? '<p class="note">Si vous ne voyez que votre propre compte alors que d’autres se sont inscrits, vérifiez que vous êtes connecté avec l’e-mail administrateur.</p>' : ''}
     <div class="kpis"><div><b>${list.length}</b>comptes</div><div><b>${week}</b>nouveaux cette semaine</div></div>
-    <div class="tw"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Inscrit le</th><th>Leçons terminées</th></tr></thead><tbody>
-    ${list.map(p => `<tr><td>${esc(p.nom)}</td><td>${esc(p.email)}</td><td>${new Date(p.cree_le).toLocaleDateString('fr-FR')}</td><td>${done[p.id] || 0}</td></tr>`).join('')}
+    ${payantes ? (payantes.length ? `<p class="note">Formations payantes : cochez la case pour <b>donner l’accès</b> à un inscrit sans paiement, décochez-la pour <b>le bloquer</b>. « payé » = accès obtenu par paiement, « manuel » = accès donné par vous.</p>` : '') : '<p class="note">Pour gérer l’accès aux formations payantes, exécutez d’abord « 2_formations_payantes.sql » dans Supabase.</p>'}
+    <p><input id="q" type="search" placeholder="Rechercher un nom ou un e-mail…" style="width:min(100%,380px);font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:6px"></p>
+    <div class="tw"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Inscrit le</th><th>Leçons terminées</th>${(payantes || []).map(p => `<th>${esc(NOMS[p.cours] || p.cours)}</th>`).join('')}</tr></thead><tbody>
+    ${list.map(p => `<tr data-s="${esc(((p.nom || '') + ' ' + (p.email || '')).toLowerCase())}"><td>${esc(p.nom)}</td><td>${esc(p.email)}</td><td>${new Date(p.cree_le).toLocaleDateString('fr-FR')}</td><td>${done[p.id] || 0}</td>${(payantes || []).map(c => { const x = (achats || []).find(y => y.user_id === p.id && y.cours === c.cours); return `<td><label class="sw"><input type="checkbox" data-u="${p.id}" data-c="${esc(c.cours)}" ${x ? 'checked' : ''}><i></i><small>${x ? (x.source === 'manuel' ? 'manuel' : 'payé') : 'bloqué'}</small></label></td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div>
-  </section>
-  <section><h2>Formations payantes : accès des apprenants</h2>
-    ${payantes ? `<p>Formations payantes : <b>${payantes.map(p => esc(p.cours) + (p.prix ? ' (' + p.prix + ' ' + esc(p.devise || 'FCFA') + ')' : ' (prix non fixé)')).join(', ') || 'aucune'}</b>. En attendant le paiement en ligne, vous pouvez ouvrir une formation payante à un inscrit (par exemple après un paiement par Mobile Money).</p>
-    <form id="gf" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><select id="gu">${list.map(p => `<option value="${p.id}">${esc(p.nom || '')} — ${esc(p.email)}</option>`).join('')}</select>
-      <select id="gc">${payantes.map(p => `<option>${esc(p.cours)}</option>`).join('')}</select><button class="btn red">Donner l’accès</button></form>
-    <div class="tw" style="margin-top:12px"><table><thead><tr><th>Apprenant</th><th>Formation</th><th>Depuis le</th><th>Origine</th><th></th></tr></thead><tbody>
-    ${(achats || []).map(x => { const p = list.find(y => y.id === x.user_id) || {}; return `<tr><td>${esc(p.email || x.user_id)}</td><td>${esc(x.cours)}</td><td>${new Date(x.paye_le).toLocaleDateString('fr-FR')}</td><td>${esc(x.source || '')}</td><td><button class="btn ghost" data-rm="${x.user_id}|${esc(x.cours)}">Retirer</button></td></tr>`; }).join('') || '<tr><td colspan="5">Aucun accès pour le moment.</td></tr>'}
-    </tbody></table></div>` : '<p class="note">Exécutez d’abord le fichier SQL « 2_formations_payantes.sql » dans Supabase.</p>'}
   </section>
   <section><h2>Déposer ou mettre à jour les cours</h2>
     <p>Décompressez <b>Contenu_cours_prive.zip</b> sur votre ordinateur, puis choisissez le dossier <b>contenu</b> qu’il contient. Les cours ne sont visibles que par les personnes connectées.</p>
@@ -76,18 +98,7 @@ async function show() {
   </section>
   <p><button class="btn ghost" id="out">Se déconnecter</button></p>`;
   document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); login(); });
-  const gf = document.getElementById('gf');
-  if (gf) gf.addEventListener('submit', async e => {
-    e.preventDefault();
-    const { error } = await sb.from('achats').upsert({ user_id: document.getElementById('gu').value, cours: document.getElementById('gc').value, source: 'manuel' }, { onConflict: 'user_id,cours' });
-    if (error) alert('Erreur : ' + error.message); else show();
-  });
-  root.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', async () => {
-    const [u, c] = b.dataset.rm.split('|');
-    if (!confirm('Retirer l’accès à « ' + c + ' » ?')) return;
-    const { error } = await sb.from('achats').delete().eq('user_id', u).eq('cours', c);
-    if (error) alert('Erreur : ' + error.message); else show();
-  }));
+  bindAccess(list, payantes || [], achats || []);
   document.getElementById('dir').addEventListener('change', async e => {
     const files = [...e.target.files].filter(f => /(^|\/)(data|fichiers)\//.test(f.webkitRelativePath) && TYPES[f.name.split('.').pop()]);
     const log = document.getElementById('log'), bar = document.getElementById('bar');
