@@ -308,3 +308,24 @@ details.corr>:not(summary){margin-left:16px;margin-right:16px}
 .dicons small{font-size:15px;opacity:.9;max-width:14em}
 @media(max-width:900px){.dicons{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:520px){.dicons{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 12px}.ci{width:84px;height:84px}.ci svg{width:42px;height:42px}.dicons b{font-size:16px}}
+
+/* partage */
+.sharebtn{display:inline-flex;align-items:center;gap:8px;background:transparent;color:#fff;border:2px solid #fff6;border-radius:999px;padding:8px 14px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;min-height:42px}
+.sharebtn:hover{border-color:#fff;background:#2a2a2a}
+@media(max-width:600px){.sharebtn span{display:none}.sharebtn{padding:8px 10px}}
+dialog.share{border:0;border-radius:12px;padding:0;width:min(94vw,480px);background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog.share::backdrop{background:#000a}
+.sh-in{padding:26px 24px 22px;position:relative}
+.sh-in h2{margin:0 0 6px;font-size:22px;padding-inline-end:30px}
+.sh-in p{margin:0 0 18px;color:var(--mute)}
+.sh-x{position:absolute;top:10px;inset-inline-end:10px;width:40px;height:40px;border:0;background:transparent;color:var(--ink);font-size:30px;line-height:1;cursor:pointer;border-radius:6px}
+.sh-x:hover{background:var(--soft)}
+.sh-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 8px;margin-bottom:20px}
+.sh-grid a{display:flex;flex-direction:column;align-items:center;gap:6px;text-decoration:none;font-size:14px;font-weight:600;color:var(--ink)}
+.sh-grid span{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;transition:transform .15s}
+.sh-grid a:hover span{transform:scale(1.08)}
+.sh-link{display:flex;gap:8px}
+.sh-link input{flex:1;min-width:0;font:inherit;font-size:14px;padding:10px 12px;border:2px solid var(--line);border-radius:6px;background:var(--soft);color:var(--ink);direction:ltr}
+.sh-more{width:100%;margin-top:10px;background:transparent;border:2px solid var(--line);color:var(--ink)}
+.sh-app{background:transparent;border:2px solid var(--red);color:var(--red)}
+@media(max-width:600px){.top .sharebtn{margin-inline-start:auto}}

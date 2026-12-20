@@ -142,6 +142,7 @@ function viewHome() {
       <h2>${L('app_h')}</h2>
       <p class="sub">${L('app_sub')}</p>
       <p id="instbtn"></p>
+      <p><button type="button" class="btn sh-app" data-share>${L('share_app')}</button></p>
       <h3>${L('android_h')}</h3>
       <ol>${L('android').map(x => `<li>${x}</li>`).join('')}</ol>
       <h3>${L('iphone_h')}</h3>
@@ -409,6 +410,40 @@ async function route() {
   }
 }
 
+
+// ---------- partage ----------
+const SH = {
+  wa: ['WhatsApp', '#25D366', '<path fill="#fff" d="M12 3.5a8.4 8.4 0 0 0-7.3 12.6L3.5 20.5l4.5-1.2A8.4 8.4 0 1 0 12 3.5zm4.9 11.9c-.2.6-1.2 1.1-1.7 1.2-.4 0-1 .1-3.2-.8-2.7-1.1-4.4-3.9-4.5-4.1-.1-.2-1.1-1.4-1.1-2.7s.7-1.9.9-2.2c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.1 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.4z"/>', u => `https://wa.me/?text=${encodeURIComponent(L('share_text') + ' ' + u)}`],
+  fb: ['Facebook', '#1877F2', '<path fill="#fff" d="M13.5 21v-7.5H16l.4-3H13.5V8.6c0-.9.3-1.5 1.5-1.5h1.6V4.4c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.2H8v3h2.5V21z"/>', u => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(u)}`],
+  li: ['LinkedIn', '#0A66C2', '<path fill="#fff" d="M6.9 8.8H4.1V20h2.8zM5.5 4a1.6 1.6 0 1 0 0 3.3 1.6 1.6 0 0 0 0-3.3zM20 13.6c0-3-1.6-4.9-4.2-4.9-1.4 0-2.3.8-2.7 1.4V8.8h-2.8V20h2.8v-5.9c0-1.5.6-2.6 2-2.6s1.9 1 1.9 2.6V20H20z"/>', u => `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(u)}`],
+  tg: ['Telegram', '#229ED9', '<path fill="#fff" d="M20.2 4.6 3.6 11c-1.1.4-1.1 1.1-.2 1.4l4.3 1.3 1.6 5c.2.6.4.8.9.8.4 0 .6-.2.9-.4l2.1-2 4.3 3.2c.8.4 1.4.2 1.6-.7l2.9-13.6c.3-1.2-.5-1.7-1.8-1.4zM9.6 14l8.2-7.4c.4-.3-.1-.5-.6-.2l-9.6 6.1z"/>', u => `https://t.me/share/url?url=${encodeURIComponent(u)}&text=${encodeURIComponent(L('share_text'))}`],
+  x: ['X', '#141414', '<path fill="#fff" d="M17.5 3.5h3l-6.6 7.5 7.8 9.5h-6.1l-4.8-5.9-5.5 5.9h-3l7.1-7.9L1.8 3.5H8l4.3 5.3zm-1 15.2h1.7L7.6 5.2H5.8z"/>', u => `https://x.com/intent/post?text=${encodeURIComponent(L('share_text'))}&url=${encodeURIComponent(u)}`],
+  em: [null, '#5d5752', '<path fill="none" stroke="#fff" stroke-width="2" d="M3.5 6.5h17v11h-17zM3.5 7l8.5 6.5L20.5 7"/>', u => `mailto:?subject=${encodeURIComponent('Logipro Académie')}&body=${encodeURIComponent(L('share_text') + '\n\n' + u)}`]
+};
+function shareUrl() { return location.origin + location.pathname.replace(/index\.html$/, ''); }
+function openShare() {
+  const u = shareUrl();
+  let d = document.getElementById('shareDlg');
+  if (!d) { d = document.createElement('dialog'); d.id = 'shareDlg'; d.className = 'share'; document.body.appendChild(d);
+    d.addEventListener('click', e => { if (e.target === d) d.close(); }); }
+  d.innerHTML = `<div class="sh-in">
+    <button type="button" class="sh-x" aria-label="${L('close')}">×</button>
+    <h2>${L('share_h')}</h2><p>${L('share_sub')}</p>
+    <div class="sh-grid">${Object.values(SH).map(([n, c, ic, f]) => `<a href="${esc(f(u))}" target="_blank" rel="noopener"><span style="background:${c}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">${ic}</svg></span>${n || L('email')}</a>`).join('')}</div>
+    <div class="sh-link"><input readonly value="${esc(u)}" aria-label="URL"><button type="button" class="btn red" id="shCopy">${L('copy_link')}</button></div>
+    ${navigator.share ? `<button type="button" class="btn sh-more" id="shMore">${L('more_opts')}</button>` : ''}
+  </div>`;
+  d.querySelector('.sh-x').onclick = () => d.close();
+  d.querySelector('#shCopy').onclick = async () => {
+    const inp = d.querySelector('.sh-link input');
+    try { await navigator.clipboard.writeText(u); } catch (e) { inp.select(); document.execCommand('copy'); }
+    toast(L('copied'));
+  };
+  const m = d.querySelector('#shMore');
+  if (m) m.onclick = () => navigator.share({ title: 'Logipro Académie', text: L('share_text'), url: u }).catch(() => {});
+  d.showModal();
+}
+
 function renderInstall() {
   const el = document.getElementById('instbtn'); if (!el) return;
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -436,6 +471,7 @@ addEventListener('hashchange', route);
     if (user) pullProgress();
   }
   applyLang();
+  document.addEventListener('click', e => { if (e.target.closest('#shareBtn,[data-share]')) openShare(); });
   document.querySelectorAll('.langs button').forEach(b => b.addEventListener('click', () => { lang = b.dataset.l; applyLang(); renderUser(); route(); }));
   renderUser();
   route();
