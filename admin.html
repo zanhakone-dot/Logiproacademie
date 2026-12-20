@@ -34,7 +34,7 @@ const TYPES = { json: 'application/json', pdf: 'application/pdf', docx: 'applica
 function login(msg) {
   root.innerHTML = `<section style="max-width:460px"><h2>Connexion administrateur</h2>${msg ? `<p class="err">${esc(msg)}</p>` : ''}
     <form id="lf" class="auth" style="padding:0;background:none;display:block"><label>E-mail<input id="m" type="email" autocomplete="email"></label>
-    <label>Mot de passe<input id="p" type="password" autocomplete="current-password"></label><button class="btn red" style="width:100%;margin-top:14px;justify-content:center">Se connecter</button></form></section>`;
+    <label for="p">Mot de passe</label><div class="pw"><input id="p" type="password" autocomplete="current-password"><button type="button" class="eye" aria-label="Afficher le mot de passe" onclick="const i=this.previousElementSibling;i.type=i.type==='password'?'text':'password';this.textContent=i.type==='text'?'Masquer':'Afficher'" style="width:auto;padding:0 12px;font-size:14px">Afficher</button></div><button class="btn red" style="width:100%;margin-top:14px;justify-content:center">Se connecter</button></form></section>`;
   document.getElementById('lf').addEventListener('submit', async e => {
     e.preventDefault();
     const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('m').value.trim(), password: document.getElementById('p').value });

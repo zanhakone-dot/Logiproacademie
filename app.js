@@ -10,6 +10,8 @@ const sb = (CFG.url && CFG.key && window.supabase) ? window.supabase.createClien
 let user = null;
 let recovering = false;
 
+const EYE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5 19 1 12 1 12a18 18 0 0 1 5.1-5.9M9.9 5.2A9.6 9.6 0 0 1 12 5c7 0 11 7 11 7a18 18 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M1 1l22 22"/></svg>';
 const ICONS = {
   chain: '<svg viewBox="0 0 64 40"><rect x="2" y="13" width="14" height="14" fill="#141414"/><rect x="25" y="13" width="14" height="14" fill="#141414"/><rect x="48" y="13" width="14" height="14" fill="#141414"/><rect x="16" y="19" width="9" height="3" fill="#141414"/><rect x="39" y="19" width="9" height="3" fill="#141414"/></svg>',
   truck: '<svg viewBox="0 0 64 40"><rect x="2" y="6" width="36" height="22" fill="#141414"/><path d="M38 12h14l9 10v6H38z" fill="#141414"/><circle cx="14" cy="31" r="6" fill="#141414" stroke="#fff" stroke-width="2"/><circle cx="50" cy="31" r="6" fill="#141414" stroke="#fff" stroke-width="2"/></svg>',
@@ -243,7 +245,7 @@ function viewAuth(mode, msg) {
     <form id="af" novalidate>
       ${mode === 'inscription' ? '<label>Nom et prénom<input id="a-nom" autocomplete="name" required></label>' : ''}
       ${mode !== 'nouveau' ? '<label>Adresse e-mail<input id="a-mail" type="email" autocomplete="email" required></label>' : ''}
-      ${mode !== 'oubli' ? `<label>Mot de passe<input id="a-pw" type="password" autocomplete="${mode === 'connexion' ? 'current-password' : 'new-password'}" minlength="6" required></label>` : ''}
+      ${mode !== 'oubli' ? `<label for="a-pw">Mot de passe</label><div class="pw"><input id="a-pw" type="password" autocomplete="${mode === 'connexion' ? 'current-password' : 'new-password'}" minlength="6" required><button type="button" class="eye" aria-label="Afficher le mot de passe" aria-pressed="false">${EYE}</button></div>` : ''}
       <p class="err" id="aerr" role="alert"></p>
       <button class="btn red" type="submit">${mode === 'oubli' ? 'Recevoir le lien' : T[mode]}</button>
     </form>
@@ -252,6 +254,7 @@ function viewAuth(mode, msg) {
   </div></section>`;
   app.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); viewAuth(b.dataset.m); }));
   document.getElementById('forgot')?.addEventListener('click', e => { e.preventDefault(); viewAuth('oubli'); });
+  bindEyes(app);
   const err = document.getElementById('aerr');
   document.getElementById('af').addEventListener('submit', async e => {
     e.preventDefault(); err.textContent = '';
@@ -280,6 +283,15 @@ function viewAuth(mode, msg) {
     } catch (x) { err.textContent = frErr(x); }
     finally { btn.disabled = false; }
   });
+}
+function bindEyes(root) {
+  root.querySelectorAll('.pw .eye').forEach(b => b.addEventListener('click', () => {
+    const i = b.previousElementSibling, show = i.type === 'password';
+    i.type = show ? 'text' : 'password';
+    b.innerHTML = show ? EYE_OFF : EYE;
+    b.setAttribute('aria-pressed', show); b.setAttribute('aria-label', show ? 'Masquer le mot de passe' : 'Afficher le mot de passe');
+    i.focus();
+  }));
 }
 function frErr(x) {
   const m = (x && x.message) || String(x);
