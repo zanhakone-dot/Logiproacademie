@@ -23,6 +23,14 @@ function applyLang() {
   document.querySelectorAll('.langs button').forEach(b => b.setAttribute('aria-pressed', b.dataset.l === lang));
 }
 
+// Préférences d'affichage (thème et taille du texte des leçons), gardées sur l'appareil.
+const PREF_TH = ['auto', 'light', 'dark'], PREF_SZ = [1, 1.15, 1.3];
+function applyPrefs() {
+  const d = document.documentElement, th = store.get('lsc-theme', 'auto'), sz = store.get('lsc-size', 1);
+  if (th === 'auto') d.removeAttribute('data-theme'); else d.dataset.theme = th;
+  d.style.setProperty('--tz', PREF_SZ.includes(sz) ? sz : 1);
+}
+
 const EYE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.9 17.9A10.4 10.4 0 0 1 12 19C5 19 1 12 1 12a18 18 0 0 1 5.1-5.9M9.9 5.2A9.6 9.6 0 0 1 12 5c7 0 11 7 11 7a18 18 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2"/><path d="M1 1l22 22"/></svg>';
 const ICONS = {
@@ -391,7 +399,7 @@ function viewAuth(mode, msg) {
   if (user && !recovering) {
     app.innerHTML = `<section class="auth"><div class="card"><h1>${L('acc_title')}</h1>
       <p>${L('logged_as')} <b>${esc(user.user_metadata?.nom || user.email)}</b><br><span class="note">${esc(user.email)}</span></p>
-      <p><a class="btn red" href="#formations">${L('see_courses')}</a></p>
+      <p class="acc-act"><a class="btn red" href="#formations">${L('see_courses')}</a><a class="btn ghost" href="#parametres">${L('settings')}</a></p>
       <button class="btn ghost" id="out">${L('logout')}</button></div></section>`;
     document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); toast(L('t_logout')); go('accueil'); });
     return;
@@ -444,6 +452,92 @@ function viewAuth(mode, msg) {
     finally { btn.disabled = false; }
   });
 }
+// ---------- paramètres ----------
+async function viewSettings() {
+  document.title = L('settings') + ' — Logipro Académie';
+  const th = store.get('lsc-theme', 'auto'), sz = store.get('lsc-size', 1);
+  const seg = (name, opts, cur) => `<div class="seg" role="radiogroup" data-g="${name}">${opts.map(([v, t]) => `<button type="button" role="radio" data-v="${esc(String(v))}" aria-checked="${String(v) === String(cur)}">${t}</button>`).join('')}</div>`;
+  const paid = catalogue.filter(c => c.paid);
+  const acc = user ? await Promise.all(paid.map(hasAccess)) : [];
+  const doneAll = catalogue.reduce((a, c) => a + doneSet(c.id).size, 0);
+  const pwField = (id, lab) => `<label for="${id}">${lab}</label><div class="pw"><input id="${id}" type="password" autocomplete="new-password" minlength="6" required><button type="button" class="eye" aria-label="${L('show_pw')}" aria-pressed="false">${EYE}</button></div>`;
+  app.innerHTML = `<section class="auth settings"><div class="sets">
+    <h1>${L('settings')}</h1>
+    <p class="note stsub">${L('st_sub')}</p>
+    ${user ? `
+    <div class="card"><h2>${L('st_profile')}</h2>
+      <form id="stProf" novalidate>
+        <label>${L('st_name')}<input id="st-nom" autocomplete="name" required value="${esc(user.user_metadata?.nom || '')}"></label>
+        <label>${L('st_mail')}<input value="${esc(user.email)}" readonly dir="ltr" class="ro"></label>
+        <p class="note">${L('st_mail_note')}</p>
+        <p class="err" id="errProf" role="alert"></p>
+        <button class="btn red" type="submit">${L('st_save')}</button>
+      </form></div>
+    <div class="card"><h2>${L('st_security')}</h2>
+      <form id="stPw" novalidate>
+        ${pwField('st-pw1', L('st_pw_new'))}${pwField('st-pw2', L('st_pw_conf'))}
+        <p class="err" id="errPw" role="alert"></p>
+        <button class="btn red" type="submit">${L('st_pw_btn')}</button>
+      </form></div>` : `<div class="card"><p>${L('st_guest')}</p><p class="acc-act"><a class="btn red" href="#connexion">${L('login')}</a><a class="btn ghost" href="#compte">${L('signup')}</a></p></div>`}
+    <div class="card"><h2>${L('st_lang')}</h2><p class="note">${L('st_lang_sub')}</p>
+      ${seg('lang', LANGS.map(l => [l, `<span lang="${l}">${window.I18N[l].name}</span>`]), lang)}</div>
+    <div class="card"><h2>${L('st_display')}</h2>
+      <h3>${L('st_theme')}</h3>${seg('theme', PREF_TH.map(t => [t, L('th_' + t)]), th)}
+      <h3>${L('st_size')}</h3>${seg('size', PREF_SZ.map((v, i) => [v, L('sz_' + (i + 1))]), sz)}
+      <div class="doc stprev"><p>${L('st_preview')}</p></div></div>
+    ${user && paid.length ? `<div class="card"><h2>${L('st_courses')}</h2><ul class="stc">${paid.map((c, i) => `<li><span><b>${esc(cs(c, 'short'))}</b><small class="${acc[i] ? 'ok' : ''}">${L(acc[i] ? 'st_has' : 'st_not')}</small></span><a class="btn ${acc[i] ? 'red' : 'ghost'}" href="#${c.id}">${L(acc[i] ? 'st_open' : 'st_see')}</a></li>`).join('')}</ul></div>` : ''}
+    ${user ? `<div class="card"><h2>${L('st_progress')}</h2><p class="note">${L('st_prog_sub', { n: doneAll })}</p>
+      <p class="acc-act" id="rstBox"><button type="button" class="btn ghost" id="rst" ${doneAll ? '' : 'disabled'}>${L('st_reset')}</button></p></div>
+    <div class="card"><h2>${L('st_session')}</h2><p class="note">${L('logged_as')} <b>${esc(user.email)}</b></p><button type="button" class="btn ghost" id="out">${L('logout')}</button></div>` : ''}
+  </div></section>`;
+  bindEyes(app);
+  app.querySelectorAll('.seg').forEach(g => g.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const v = b.dataset.v;
+    if (g.dataset.g === 'lang') { if (v === lang) return; lang = v; applyLang(); renderUser(); viewSettings(); return; }
+    if (g.dataset.g === 'theme') store.set('lsc-theme', v); else store.set('lsc-size', +v);
+    applyPrefs();
+    g.querySelectorAll('button').forEach(x => x.setAttribute('aria-checked', x === b));
+  }));
+  if (!user) return;
+  const busy = async (form, errId, fn) => {
+    const err = document.getElementById(errId), btn = form.querySelector('button[type=submit]');
+    err.textContent = ''; btn.disabled = true;
+    try { await fn(); } catch (x) { err.textContent = frErr(x); } finally { btn.disabled = false; }
+  };
+  document.getElementById('stProf').addEventListener('submit', e => { e.preventDefault(); busy(e.target, 'errProf', async () => {
+    const nom = document.getElementById('st-nom').value.trim();
+    if (!nom) throw new Error(L('e_name'));
+    const { data, error } = await sb.auth.updateUser({ data: { nom } });
+    if (error) throw error;
+    if (data?.user) user = data.user;
+    // Met aussi à jour la fiche vue par l'administrateur (sans effet si la règle n'est pas encore installée).
+    sb.from('profils').update({ nom }).eq('id', user.id).then(() => {});
+    renderUser(); toast(L('st_saved'));
+  }); });
+  document.getElementById('stPw').addEventListener('submit', e => { e.preventDefault(); busy(e.target, 'errPw', async () => {
+    const a = document.getElementById('st-pw1').value, b = document.getElementById('st-pw2').value;
+    if (a.length < 6) throw new Error(L('e_pw'));
+    if (a !== b) throw new Error(L('st_pw_diff'));
+    const { error } = await sb.auth.updateUser({ password: a });
+    if (error) throw error;
+    e.target.reset(); toast(L('pw_changed'));
+  }); });
+  const box = document.getElementById('rstBox');
+  const rstBind = () => { const r = document.getElementById('rst'); if (r) r.onclick = () => {
+    box.innerHTML = `<button type="button" class="btn red" id="rstOk">${L('st_reset_sure')}</button><button type="button" class="btn ghost" id="rstNo">${L('st_cancel')}</button>`;
+    document.getElementById('rstNo').onclick = () => { box.innerHTML = `<button type="button" class="btn ghost" id="rst">${L('st_reset')}</button>`; rstBind(); };
+    document.getElementById('rstOk').onclick = async () => {
+      const p = progress();
+      await Promise.all(Object.keys(p).map(c => sb.from('progression').upsert({ user_id: user.id, cours: c, lecons: [], maj: new Date().toISOString() })));
+      store.set('lsc-progress', {}); store.set('lsc-last', null);
+      toast(L('st_reset_done')); viewSettings();
+    };
+  }; };
+  rstBind();
+  document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); toast(L('t_logout')); go('accueil'); });
+}
+
 function bindEyes(root) {
   root.querySelectorAll('.pw .eye').forEach(b => b.addEventListener('click', () => {
     const i = b.previousElementSibling, show = i.type === 'password';
@@ -483,6 +577,7 @@ async function route() {
     const m = h.match(/^([a-z]+)-(\d+)$/);
     const prot = (m && catalogue.some(c => c.id === m[1])) || catalogue.some(c => c.id === h);
     if ((h === 'en-cours' || h === 'terminees') && !user) { store.set('lsc-want', h); viewAuth('connexion'); window.scrollTo(0, 0); return; }
+    if (h === 'parametres') { await viewSettings(); window.scrollTo(0, 0); return; }
     if (h === 'connexion' && !user) { viewAuth('connexion'); window.scrollTo(0, 0); return; }
     if (h === 'compte' || h === 'connexion' || recovering) { viewAuth(); window.scrollTo(0, 0); return; }
     if ((h === 'en-cours' || h === 'terminees') && user) { viewList(h); window.scrollTo(0, 0); return; }
@@ -546,6 +641,7 @@ function renderInstall() {
   } else el.innerHTML = '';
 }
 
+applyPrefs();
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; renderInstall(); });
 addEventListener('hashchange', route);
 (async () => {

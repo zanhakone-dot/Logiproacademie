@@ -342,3 +342,30 @@ dialog.share::backdrop{background:#000a}
 .lessons.locked .dot{border:0;font-size:15px}
 .chead .note{color:#cfcac4}
 .paywait{background:#fff3;border-inline-start:4px solid var(--red);padding:10px 14px;border-radius:4px;color:#fff;font-weight:600}
+
+/* paramètres */
+.doc{zoom:var(--tz,1)}
+.setbtn{text-decoration:none}
+@media(max-width:600px){.top .setbtn{margin-inline-start:auto}.top .setbtn+.sharebtn{margin-inline-start:0}}
+@media(max-width:380px){.top .in{gap:6px}.sharebtn{padding:8px}}
+.settings{place-items:start center}
+.sets{width:min(100%,640px);display:grid;gap:16px}
+.sets>h1{color:#fff;font-size:clamp(30px,5vw,40px);margin:0}
+.sets .note.stsub{color:#fff;opacity:.92;margin:-8px 0 4px}
+.sets .card{width:100%}
+.sets h2{font-size:22px;margin:0 0 6px}
+.sets h3{font-size:16px;margin:18px 0 8px}
+.sets .note{color:var(--mute);margin:6px 0 10px}
+.sets form .btn{width:auto}
+.sets input.ro{background:var(--soft);color:var(--mute)}
+.acc-act{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--soft);padding:4px;border-radius:8px}
+.seg button{flex:1 1 0;background:transparent;color:var(--mute);min-height:42px;padding:8px 10px;justify-content:center;white-space:nowrap}
+.seg button[aria-checked=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px #0002;font-weight:700}
+.stprev{margin-top:12px;padding:12px 14px;border:1px dashed var(--line);border-radius:6px}
+.stprev p{margin:0}
+.stc{list-style:none;margin:6px 0 0;padding:0}
+.stc li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.stc li:first-child{border-top:0}
+.stc li span{display:flex;flex-direction:column}
+.stc small{color:var(--mute)}.stc small.ok{color:var(--ok);font-weight:700}
+.btn:disabled{opacity:.5;cursor:default}
