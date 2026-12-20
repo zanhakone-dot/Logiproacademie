@@ -118,7 +118,7 @@ function viewHome() {
   const totalL = catalogue.reduce((a, c) => a + c.lessons, 0);
   const exo = catalogue.reduce((a, c) => a + c.toc.filter(t => t.sec === 'Exercices corrigés' && !/^Présentation/.test(t.title)).length, 0);
   document.title = L('site_title');
-  const first = user ? (user.user_metadata?.nom || '').trim().split(/\s+/)[0] : '';
+  const first = user ? (uname()).trim().split(/\s+/)[0] : '';
   const inprog = catalogue.filter(c => { const p = pct(c); return p > 0 && p < 100; }), finished = catalogue.filter(c => pct(c) === 100);
   const keep = user ? [...inprog].sort((x, y) => (y.id === last?.c) - (x.id === last?.c)) : [];
   const doneAll = catalogue.reduce((a, c) => a + doneSet(c.id).size, 0);
@@ -409,12 +409,22 @@ async function viewLesson(id, n) {
   const cur = document.querySelector('.toc a.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
 
+// Nom affiché : saisi à l'inscription, ou fourni par Microsoft lors d'une connexion avec Outlook.
+function uname() { const m = user?.user_metadata || {}; return m.nom || m.full_name || m.name || ''; }
+// Le bouton Microsoft n'apparaît que si le fournisseur « Azure » est activé dans Supabase.
+let msOn = null;
+async function microsoftOn() {
+  if (msOn !== null) return msOn;
+  try { const r = await fetch(CFG.url + '/auth/v1/settings', { headers: { apikey: CFG.key } }); msOn = !!(await r.json()).external?.azure; } catch (e) { msOn = false; }
+  return msOn;
+}
+
 function viewAuth(mode, msg) {
   document.title = L('acc_title') + ' — Logipro Académie';
   if (!sb) { app.innerHTML = `<p class="loading">${L('acc_off')}</p>`; return; }
   if (user && !recovering) {
     app.innerHTML = `<section class="auth"><div class="card"><h1>${L('acc_title')}</h1>
-      <p>${L('logged_as')} <b>${esc(user.user_metadata?.nom || user.email)}</b><br><span class="note">${esc(user.email)}</span></p>
+      <p>${L('logged_as')} <b>${esc(uname() || user.email)}</b><br><span class="note">${esc(user.email)}</span></p>
       <p class="acc-act"><a class="btn red" href="#formations">${L('see_courses')}</a><a class="btn ghost" href="#parametres">${L('settings')}</a></p>
       <button class="btn ghost" id="out">${L('logout')}</button></div></section>`;
     document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); toast(L('t_logout')); go('accueil'); });
@@ -433,11 +443,19 @@ function viewAuth(mode, msg) {
       <p class="err" id="aerr" role="alert"></p>
       <button class="btn red" type="submit">${mode === 'oubli' ? L('get_link') : T[mode]}</button>
     </form>
+    ${mode === 'inscription' || mode === 'connexion' ? `<div class="ms" id="msBox" hidden><p class="or"><span>${L('or')}</span></p><button type="button" class="btn ms-btn" id="msBtn"><svg viewBox="0 0 21 21" width="20" height="20" aria-hidden="true"><path fill="#f25022" d="M1 1h9v9H1z"/><path fill="#7fba00" d="M11 1h9v9h-9z"/><path fill="#00a4ef" d="M1 11h9v9H1z"/><path fill="#ffb900" d="M11 11h9v9h-9z"/></svg>${L('ms_login')}</button></div>` : ''}
     ${mode === 'connexion' ? `<p><a href="#" id="forgot">${L('forgot')}</a></p>` : ''}
     ${mode === 'oubli' ? `<p><a href="#" data-m="connexion">${L('back_login')}</a></p>` : ''}
   </div></section>`;
   app.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); viewAuth(b.dataset.m); }));
   document.getElementById('forgot')?.addEventListener('click', e => { e.preventDefault(); viewAuth('oubli'); });
+  const msBox = document.getElementById('msBox');
+  if (msBox) microsoftOn().then(on => { msBox.hidden = !on; });
+  document.getElementById('msBtn')?.addEventListener('click', async () => {
+    const want = store.get('lsc-want', null);
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'azure', options: { scopes: 'email openid profile', redirectTo: location.origin + location.pathname + (want ? '#' + want : '') } });
+    if (error) document.getElementById('aerr').textContent = frErr(error);
+  });
   bindEyes(app);
   const err = document.getElementById('aerr');
   document.getElementById('af').addEventListener('submit', async e => {
@@ -483,7 +501,7 @@ async function viewSettings() {
     ${user ? `
     <div class="card"><h2>${L('st_profile')}</h2>
       <form id="stProf" novalidate>
-        <label>${L('st_name')}<input id="st-nom" autocomplete="name" required value="${esc(user.user_metadata?.nom || '')}"></label>
+        <label>${L('st_name')}<input id="st-nom" autocomplete="name" required value="${esc(uname())}"></label>
         <label>${L('st_mail')}<input value="${esc(user.email)}" readonly dir="ltr" class="ro"></label>
         <p class="note">${L('st_mail_note')}</p>
         <p class="err" id="errProf" role="alert"></p>
@@ -639,7 +657,7 @@ async function afterLogin() {
 }
 function renderUser() {
   const a = document.getElementById('acct'); if (!a) return;
-  a.innerHTML = user ? `<a class="btn pill or" href="#compte">${esc((user.user_metadata?.nom || L('my_account')).split(' ')[0])}</a>`
+  a.innerHTML = user ? `<a class="btn pill or" href="#compte">${esc((uname() || L('my_account')).split(' ')[0])}</a>`
     : `<a class="btn pill wh" href="#connexion">${L('login')}</a><a class="btn pill or" href="#compte">${L('signup')}</a>`;
 }
 

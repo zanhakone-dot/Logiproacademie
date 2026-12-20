@@ -393,3 +393,9 @@ dialog.share::backdrop{background:#000a}
 .adml .ask .btn{min-height:40px;padding:6px 14px}
 .msg.blk{border-left-color:#e0201b}
 [dir=rtl] .msg.blk{border-left:0;border-right:4px solid #e0201b}
+
+/* connexion Microsoft */
+.auth .or{display:flex;align-items:center;gap:12px;color:var(--mute);margin:18px 0 10px;font-size:14px}
+.auth .or::before,.auth .or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.ms-btn{width:100%;justify-content:center;gap:10px;background:#fff;color:#141414;border:2px solid #8c8c8c;font-weight:700}
+.ms-btn:hover{border-color:#141414}
