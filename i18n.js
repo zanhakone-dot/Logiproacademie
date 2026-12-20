@@ -1,6 +1,10 @@
 // Textes de l'interface en français, anglais et arabe
 window.I18N = {
 fr: {
+  home: 'Accueil', d_hello: 'Bonjour {x}, bienvenue sur Logipro Académie', d_stats: 'Vous avez terminé {n} leçon(s) et {c} formation(s). Continuez sur votre lancée !',
+  d_prog: 'Formations en cours', d_prog_s: 'Continuer votre formation', d_done: 'Formations terminées', d_done_s: 'Retrouver vos formations achevées',
+  d_new: 'Nouveau contenu', d_new_s: 'Découvrir toutes les formations', d_first: 'Premiers pas', d_first_s: 'Reprendre là où vous en étiez', d_app: 'Application mobile', d_app_s: 'Installer et suivre vos cours hors ligne',
+  none_prog: 'Vous n’avez pas encore de formation en cours.', none_done: 'Vous n’avez pas encore terminé de formation.',
   dir: 'ltr', name: 'Français',
   nav_courses: 'Formations', nav_app: 'Application', login: 'Connexion', signup: 'Inscription', my_account: 'Mon compte',
   loading: 'Chargement des formations…',
@@ -44,6 +48,10 @@ fr: {
   foot1: 'Formations BAC+2 à BAC+5 et professionnels · Édition 2026', foot2: 'Un compte gratuit est demandé pour accéder aux cours ; votre progression vous suit sur tous vos appareils.'
 },
 en: {
+  home: 'Home', d_hello: 'Hello {x}, welcome to Logipro Académie', d_stats: 'You have completed {n} lesson(s) and {c} course(s). Keep it up!',
+  d_prog: 'Courses in progress', d_prog_s: 'Continue your training', d_done: 'Completed courses', d_done_s: 'See the courses you have finished',
+  d_new: 'New content', d_new_s: 'Discover all the courses', d_first: 'Getting started', d_first_s: 'Pick up where you left off', d_app: 'Mobile app', d_app_s: 'Install it and study offline',
+  none_prog: 'You have no course in progress yet.', none_done: 'You have not completed a course yet.',
   dir: 'ltr', name: 'English',
   nav_courses: 'Courses', nav_app: 'App', login: 'Log in', signup: 'Sign up', my_account: 'My account',
   loading: 'Loading courses…',
@@ -87,6 +95,10 @@ en: {
   foot1: 'Courses from associate to master’s level and for professionals · 2026 edition', foot2: 'A free account is required to access the courses; your progress follows you on all your devices.'
 },
 ar: {
+  home: 'الرئيسية', d_hello: 'مرحبًا {x}، أهلًا بك في أكاديمية لوجيبرو', d_stats: 'أنهيت {n} درسًا و{c} تكوينًا. واصل على هذا النحو!',
+  d_prog: 'تكوينات قيد المتابعة', d_prog_s: 'واصل تكوينك', d_done: 'تكوينات منتهية', d_done_s: 'اطلع على التكوينات التي أتممتها',
+  d_new: 'محتوى جديد', d_new_s: 'اكتشف جميع التكوينات', d_first: 'الخطوات الأولى', d_first_s: 'تابع من حيث توقفت', d_app: 'تطبيق الهاتف', d_app_s: 'ثبّته وتابع دروسك دون اتصال',
+  none_prog: 'ليس لديك تكوين قيد المتابعة بعد.', none_done: 'لم تُنهِ أي تكوين بعد.',
   dir: 'rtl', name: 'العربية',
   nav_courses: 'التكوينات', nav_app: 'التطبيق', login: 'تسجيل الدخول', signup: 'إنشاء حساب', my_account: 'حسابي',
   loading: 'جارٍ تحميل التكوينات…',

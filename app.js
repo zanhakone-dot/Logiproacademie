@@ -94,8 +94,25 @@ function viewHome() {
   const totalL = catalogue.reduce((a, c) => a + c.lessons, 0);
   const exo = catalogue.reduce((a, c) => a + c.toc.filter(t => t.sec === 'Exercices corrigés' && !/^Présentation/.test(t.title)).length, 0);
   document.title = L('site_title');
+  const first = user ? (user.user_metadata?.nom || '').trim().split(/\s+/)[0] : '';
+  const inprog = catalogue.filter(c => { const p = pct(c); return p > 0 && p < 100; }), finished = catalogue.filter(c => pct(c) === 100);
+  const doneAll = catalogue.reduce((a, c) => a + doneSet(c.id).size, 0);
+  const DI = {
+    play: '<svg viewBox="0 0 48 48"><path d="M17 12l20 12-20 12z" fill="var(--red)"/></svg>',
+    medal: '<svg viewBox="0 0 48 48" fill="none" stroke="var(--red)" stroke-width="3"><circle cx="24" cy="19" r="11"/><path d="M19 19l4 4 7-8M17 28l-3 12 10-5 10 5-3-12" stroke-linejoin="round"/></svg>',
+    spark: '<svg viewBox="0 0 48 48"><g fill="var(--red)"><circle cx="24" cy="24" r="6"/><circle cx="24" cy="9" r="3"/><circle cx="24" cy="39" r="3"/><circle cx="9" cy="24" r="3"/><circle cx="39" cy="24" r="3"/><circle cx="13" cy="13" r="2.5"/><circle cx="35" cy="35" r="2.5"/><circle cx="35" cy="13" r="2.5"/><circle cx="13" cy="35" r="2.5"/></g></svg>',
+    user: '<svg viewBox="0 0 48 48"><circle cx="24" cy="17" r="8" fill="#141414"/><path d="M9 40c1-9 7-13 15-13s14 4 15 13z" fill="#141414"/></svg>',
+    phone: '<svg viewBox="0 0 48 48"><rect x="15" y="6" width="18" height="36" rx="4" fill="none" stroke="var(--red)" stroke-width="3"/><circle cx="24" cy="35" r="2" fill="var(--red)"/></svg>'
+  };
+  const dash = [['en-cours', 'play', 'd_prog', 'd_prog_s', inprog.length], ['terminees', 'medal', 'd_done', 'd_done_s', 0], ['formations', 'spark', 'd_new', 'd_new_s', 0], [lc ? `${lc.id}-${last.n}` : 'bases-1', 'user', 'd_first', 'd_first_s', 0], ['installer', 'phone', 'd_app', 'd_app_s', 0]];
   app.innerHTML = `
-  <section class="hero"><div class="in">
+  ${user ? `<section class="hero dash"><div class="in">
+      <h1>${L('d_hello', { x: esc(first || '') })}</h1>
+      <p class="l">${L('d_stats', { n: doneAll, c: finished.length })}</p>
+      <form class="search big" id="sf2" role="search"><input id="q2" type="search" placeholder="${L('search_ph')}" aria-label="${L('search_label')}" autocomplete="off"></form>
+      <ul class="results" id="res2"></ul>
+      <div class="dicons">${dash.map(([h, ic, t, st, n]) => `<a href="#${h}"><span class="ci">${DI[ic]}${n ? `<em>${n}</em>` : ''}</span><b>${L(t)}</b><small>${L(st)}</small></a>`).join('')}</div>
+  </div></section>` : `<section class="hero"><div class="in">
       <span class="bar" aria-hidden="true"></span>
       <h1>${L('hero_title')}</h1>
       <p class="l">${L('hero_sub')}</p>
@@ -104,7 +121,7 @@ function viewHome() {
         <a class="btn pill wh" href="#formations">${L('cta_browse')}</a>
       </div>
       <div class="pills"><span>${L('n_courses', { n: catalogue.length })}</span><span>${L('n_lessons', { n: totalL })}</span><span>${L('n_exercises', { n: exo })}</span><span>${L('offline')}</span></div>
-  </div></section>
+  </div></section>`}
 
   <section class="band" id="formations"><div class="in">
     <h2>${L('courses_h')}</h2>
@@ -134,9 +151,11 @@ function viewHome() {
       ${catalogue.slice(0, 6).map((c, i) => `<div class="row">${esc(cs(c, 'short'))}<i style="--w:${[72, 40, 18, 55, 0, 25][i]}%"></i></div>`).join('')}
     </div></div>
   </div></section>`;
-  const res = document.getElementById('res'), q = document.getElementById('q');
-  document.getElementById('sf').addEventListener('submit', e => e.preventDefault());
   const norm = x => x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  [['sf', 'q', 'res'], ['sf2', 'q2', 'res2']].forEach(([f, qi, ri]) => {
+  const res = document.getElementById(ri), q = document.getElementById(qi);
+  if (!q) return;
+  document.getElementById(f).addEventListener('submit', e => e.preventDefault());
   q.addEventListener('input', () => {
     const v = norm(q.value.trim());
     if (v.length < 2) { res.innerHTML = ''; return; }
@@ -147,7 +166,19 @@ function viewHome() {
     res.innerHTML = hits.length ? hits.slice(0, 12).map(([c, t]) => `<li><a href="#${c.id}-${t.n}">${esc(tt(c, t))}<small>${esc(cs(c, 'short'))} · ${esc(sec(t.sec))}</small></a></li>`).join('')
       : `<li class="note">${L('no_result')}</li>`;
   });
+  });
   renderInstall();
+}
+
+function viewList(kind) {
+  const list = catalogue.filter(c => { const p = pct(c); return kind === 'terminees' ? p === 100 : p > 0 && p < 100; });
+  const h = L(kind === 'terminees' ? 'd_done' : 'd_prog');
+  document.title = h + ' — Logipro Académie';
+  app.innerHTML = `<section class="band"><div class="in">
+    <p class="crumb"><a href="#accueil">${L('home')}</a> / ${h}</p>
+    <h2>${h}</h2>
+    ${list.length ? `<div class="grid">${list.map(card).join('')}</div>` : `<p class="sub">${L(kind === 'terminees' ? 'none_done' : 'none_prog')}</p><p><a class="btn red" href="#formations">${L('cta_browse')}</a></p>`}
+  </div></section>`;
 }
 
 function card(c) {
@@ -338,8 +369,10 @@ async function route() {
     if (!catalogue.length) catalogue = await getJSON('data/catalogue.json');
     const m = h.match(/^([a-z]+)-(\d+)$/);
     const prot = (m && catalogue.some(c => c.id === m[1])) || catalogue.some(c => c.id === h);
+    if ((h === 'en-cours' || h === 'terminees') && !user) { store.set('lsc-want', h); viewAuth('connexion'); window.scrollTo(0, 0); return; }
     if (h === 'connexion' && !user) { viewAuth('connexion'); window.scrollTo(0, 0); return; }
     if (h === 'compte' || h === 'connexion' || recovering) { viewAuth(); window.scrollTo(0, 0); return; }
+    if ((h === 'en-cours' || h === 'terminees') && user) { viewList(h); window.scrollTo(0, 0); return; }
     if (prot && !user) { store.set('lsc-want', h); viewAuth('inscription'); window.scrollTo(0, 0); return; }
     if (m && catalogue.some(c => c.id === m[1])) { await viewLesson(m[1], +m[2]); window.scrollTo(0, 0); }
     else if (catalogue.some(c => c.id === h)) { await viewCourse(h); window.scrollTo(0, 0); }
