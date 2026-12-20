@@ -329,3 +329,15 @@ dialog.share::backdrop{background:#000a}
 .sh-more{width:100%;margin-top:10px;background:transparent;border:2px solid var(--line);color:var(--ink)}
 .sh-app{background:transparent;border:2px solid var(--red);color:var(--red)}
 @media(max-width:600px){.top .sharebtn{margin-inline-start:auto}}
+
+/* formations payantes */
+.course .im{position:relative}
+.paidtag{display:inline-block;background:#141414;color:#fff;font-style:normal;font-weight:700;font-size:13px;padding:4px 10px;border-radius:999px;letter-spacing:.02em}
+.course .im .paidtag{position:absolute;top:10px;inset-inline-start:10px;background:var(--red)}
+.course .pr{color:var(--ink)}
+.chead .paidtag{background:var(--red);margin-bottom:10px}
+.buy{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;margin:18px 0 8px}
+.buy b{font-size:26px}
+.lessons.locked .lk{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 16px;min-height:56px;color:var(--mute)}
+.lessons.locked .dot{border:0;font-size:15px}
+.chead .note{color:#cfcac4}

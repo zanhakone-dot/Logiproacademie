@@ -188,9 +188,9 @@ function card(c) {
   const last = store.get('lsc-last', null);
   const href = last && last.c === c.id && p < 100 ? `${c.id}-${last.n}` : c.id;
   return `<a class="course" href="#${href}">
-    <span class="im"><img src="icons/cours/${c.id}.svg" alt="" loading="lazy" width="320" height="180"></span>
+    <span class="im"><img src="icons/cours/${c.id}.svg" alt="" loading="lazy" width="320" height="180">${c.paid ? `<em class="paidtag">${L('paid')}</em>` : ''}</span>
     <span class="bd">
-      <small>${L('type_online')}</small>
+      <small>${L('type_online')}${c.paid && PRICES[c.id]?.prix ? ` · <b class="pr">${priceTxt(c)}</b>` : ''}</small>
       <h3>${esc(cs(c, 'short'))}</h3>
       <span class="st s-${st}">${L('st_' + st)}${p && p < 100 ? ` · ${p} %` : ''}</span>
       ${p && p < 100 ? `<span class="prog" aria-hidden="true"><i style="width:${p}%"></i></span>` : ''}
@@ -216,8 +216,50 @@ function bindRails() {
   });
 }
 
+
+// ---------- formations payantes ----------
+const ACCESS = {}; let PRICES = {};
+async function loadPrices() {
+  if (!sb) return;
+  try { const { data } = await sb.from('formations_payantes').select('cours,prix,devise'); (data || []).forEach(p => { PRICES[p.cours] = p; }); } catch (e) {}
+}
+async function hasAccess(c) {
+  if (!c || !c.paid) return true;
+  if (!user || !sb) return false;
+  if (ACCESS[c.id] !== undefined) return ACCESS[c.id];
+  try { const { data, error } = await sb.rpc('a_acces', { c: c.id }); if (error) throw error; ACCESS[c.id] = data === true; }
+  catch (e) { return false; }
+  return ACCESS[c.id];
+}
+function priceTxt(c) {
+  const p = PRICES[c.id];
+  return p && p.prix ? `${Number(p.prix).toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} ${esc(p.devise || 'FCFA')}` : L('paid');
+}
+function viewBuy(meta) {
+  document.title = cs(meta, 'short') + ' — Logipro Académie';
+  app.innerHTML = `
+  <section class="chead"><div class="in">
+    <div>
+      <p class="crumb"><a href="#formations">${L('nav_courses')}</a> / ${esc(cs(meta, 'short'))}</p>
+      <span class="paidtag">${L('paid')}</span>
+      <h1>${esc(cs(meta, 'title'))}</h1>
+      <p class="l">${esc(cs(meta, 'subtitle'))}</p>
+      <div class="meta"><span>${L('lessons', { n: meta.lessons })}</span><span>${L('reading', { d: dur(meta.min) })}</span><span>${esc(cs(meta, 'level'))}</span></div>
+      <div class="buy"><b>${priceTxt(meta)}</b><button type="button" class="btn red" id="buyBtn">${L('buy')}</button></div>
+      <p class="note">${L('buy_note')}</p>
+    </div>
+    <ol class="flow">${cs(meta, 'chain').map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+  </div></section>
+  <div class="in cbody">
+    <div><section class="sec"><h2>${L('contents')}</h2><ul class="lessons locked">${meta.toc.map(t => `<li><span class="lk"><span class="dot">🔒</span><span class="t">${esc(tt(meta, t))}</span><span class="m">${t.min} min</span></span></li>`).join('')}</ul></section></div>
+    <aside class="side"><h3>${L('program')}</h3><ul>${cs(meta, 'items').map(x => `<li>${esc(x)}</li>`).join('')}</ul></aside>
+  </div>`;
+  document.getElementById('buyBtn').onclick = () => { if (!user) { store.set('lsc-want', meta.id); go('compte'); return; } toast(L('pay_soon')); };
+}
+
 async function viewCourse(id) {
   const meta = catalogue.find(c => c.id === id);
+  if (!(await hasAccess(meta))) return viewBuy(meta);
   const c = await course(id);
   const ds = doneSet(id), p = pct(meta);
   const next = c.toc.find(t => !ds.has(t.n)) || c.toc[0];
@@ -262,6 +304,7 @@ async function viewCourse(id) {
 
 async function viewLesson(id, n) {
   const meta = catalogue.find(c => c.id === id);
+  if (!(await hasAccess(meta))) { go(id); return; }
   const c = await course(id);
   const t = c.toc.find(x => x.n === n);
   if (!t) return go(id);
@@ -469,11 +512,13 @@ addEventListener('hashchange', route);
     user = data.session?.user || null;
     sb.auth.onAuthStateChange((ev, sess) => {
       const was = user; user = sess?.user || null; renderUser();
+      for (const k in ACCESS) delete ACCESS[k];
       if (ev === 'PASSWORD_RECOVERY') { recovering = true; viewAuth(); }
       else if (!!was !== !!user && ev === 'SIGNED_OUT') route();
     });
     if (user) pullProgress();
   }
+  await Promise.race([loadPrices(), new Promise(r => setTimeout(r, 1500))]);
   applyLang();
   document.addEventListener('click', e => { if (e.target.closest('#shareBtn,[data-share]')) openShare(); });
   document.querySelectorAll('.langs button').forEach(b => b.addEventListener('click', () => { lang = b.dataset.l; applyLang(); renderUser(); route(); }));

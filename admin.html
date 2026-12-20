@@ -47,6 +47,8 @@ async function show() {
   if (!session) return login();
   const { data: prof, error } = await sb.from('profils').select('id,nom,email,cree_le').order('cree_le', { ascending: false });
   const { data: prog } = await sb.from('progression').select('user_id,cours,lecons');
+  const { data: payantes } = await sb.from('formations_payantes').select('cours,prix,devise');
+  const { data: achats } = await sb.from('achats').select('user_id,cours,paye_le,source');
   const done = {}; (prog || []).forEach(r => { done[r.user_id] = (done[r.user_id] || 0) + (r.lecons || []).length; });
   const list = prof || [];
   const week = list.filter(p => Date.now() - new Date(p.cree_le) < 7 * 864e5).length;
@@ -58,6 +60,14 @@ async function show() {
     ${list.map(p => `<tr><td>${esc(p.nom)}</td><td>${esc(p.email)}</td><td>${new Date(p.cree_le).toLocaleDateString('fr-FR')}</td><td>${done[p.id] || 0}</td></tr>`).join('')}
     </tbody></table></div>
   </section>
+  <section><h2>Formations payantes : accès des apprenants</h2>
+    ${payantes ? `<p>Formations payantes : <b>${payantes.map(p => esc(p.cours) + (p.prix ? ' (' + p.prix + ' ' + esc(p.devise || 'FCFA') + ')' : ' (prix non fixé)')).join(', ') || 'aucune'}</b>. En attendant le paiement en ligne, vous pouvez ouvrir une formation payante à un inscrit (par exemple après un paiement par Mobile Money).</p>
+    <form id="gf" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><select id="gu">${list.map(p => `<option value="${p.id}">${esc(p.nom || '')} — ${esc(p.email)}</option>`).join('')}</select>
+      <select id="gc">${payantes.map(p => `<option>${esc(p.cours)}</option>`).join('')}</select><button class="btn red">Donner l’accès</button></form>
+    <div class="tw" style="margin-top:12px"><table><thead><tr><th>Apprenant</th><th>Formation</th><th>Depuis le</th><th>Origine</th><th></th></tr></thead><tbody>
+    ${(achats || []).map(x => { const p = list.find(y => y.id === x.user_id) || {}; return `<tr><td>${esc(p.email || x.user_id)}</td><td>${esc(x.cours)}</td><td>${new Date(x.paye_le).toLocaleDateString('fr-FR')}</td><td>${esc(x.source || '')}</td><td><button class="btn ghost" data-rm="${x.user_id}|${esc(x.cours)}">Retirer</button></td></tr>`; }).join('') || '<tr><td colspan="5">Aucun accès pour le moment.</td></tr>'}
+    </tbody></table></div>` : '<p class="note">Exécutez d’abord le fichier SQL « 2_formations_payantes.sql » dans Supabase.</p>'}
+  </section>
   <section><h2>Déposer ou mettre à jour les cours</h2>
     <p>Décompressez <b>Contenu_cours_prive.zip</b> sur votre ordinateur, puis choisissez le dossier <b>contenu</b> qu’il contient. Les cours ne sont visibles que par les personnes connectées.</p>
     <p><label class="btn red" for="dir">Choisir le dossier « contenu »</label><input id="dir" type="file" webkitdirectory multiple hidden></p>
@@ -66,6 +76,18 @@ async function show() {
   </section>
   <p><button class="btn ghost" id="out">Se déconnecter</button></p>`;
   document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); login(); });
+  const gf = document.getElementById('gf');
+  if (gf) gf.addEventListener('submit', async e => {
+    e.preventDefault();
+    const { error } = await sb.from('achats').upsert({ user_id: document.getElementById('gu').value, cours: document.getElementById('gc').value, source: 'manuel' }, { onConflict: 'user_id,cours' });
+    if (error) alert('Erreur : ' + error.message); else show();
+  });
+  root.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', async () => {
+    const [u, c] = b.dataset.rm.split('|');
+    if (!confirm('Retirer l’accès à « ' + c + ' » ?')) return;
+    const { error } = await sb.from('achats').delete().eq('user_id', u).eq('cours', c);
+    if (error) alert('Erreur : ' + error.message); else show();
+  }));
   document.getElementById('dir').addEventListener('change', async e => {
     const files = [...e.target.files].filter(f => /(^|\/)(data|fichiers)\//.test(f.webkitRelativePath) && TYPES[f.name.split('.').pop()]);
     const log = document.getElementById('log'), bar = document.getElementById('bar');
