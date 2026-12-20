@@ -254,7 +254,35 @@ function viewBuy(meta) {
     <div><section class="sec"><h2>${L('contents')}</h2><ul class="lessons locked">${meta.toc.map(t => `<li><span class="lk"><span class="dot">🔒</span><span class="t">${esc(tt(meta, t))}</span><span class="m">${t.min} min</span></span></li>`).join('')}</ul></section></div>
     <aside class="side"><h3>${L('program')}</h3><ul>${cs(meta, 'items').map(x => `<li>${esc(x)}</li>`).join('')}</ul></aside>
   </div>`;
-  document.getElementById('buyBtn').onclick = () => { if (!user) { store.set('lsc-want', meta.id); go('compte'); return; } toast(L('pay_soon')); };
+  const btn = document.getElementById('buyBtn');
+  btn.onclick = async () => {
+    if (!user) { store.set('lsc-want', meta.id); go('compte'); return; }
+    if (!sb) { toast(L('pay_soon')); return; }
+    btn.disabled = true; btn.textContent = L('pay_start');
+    let res = null;
+    try {
+      const { data, error } = await sb.functions.invoke('cinetpay-init', { body: { cours: meta.id } });
+      if (error) { try { res = await error.context.json(); } catch (x) { res = null; } } else res = data;
+    } catch (e) { res = null; }
+    btn.disabled = false; btn.textContent = L('buy');
+    if (res?.payment_url) { store.set('lsc-pay', { c: meta.id, t: Date.now() }); location.href = res.payment_url; return; }
+    if (res?.deja_achete) { delete ACCESS[meta.id]; viewCourse(meta.id); return; }
+    toast(res?.erreur && lang === 'fr' ? res.erreur : L('pay_soon'));
+  };
+  // Retour de la page de paiement : la confirmation peut arriver quelques secondes après.
+  const pend = store.get('lsc-pay', null);
+  if (pend && pend.c === meta.id && Date.now() - pend.t < 30 * 60e3 && user) {
+    const box = document.querySelector('.buy'); box.insertAdjacentHTML('afterend', `<p class="paywait" id="payWait">${L('pay_check')}</p>`);
+    let n = 0;
+    const tick = async () => {
+      if (location.hash !== '#' + meta.id) return;
+      delete ACCESS[meta.id];
+      if (await hasAccess(meta)) { store.set('lsc-pay', null); toast(L('pay_ok')); viewCourse(meta.id); return; }
+      if (++n < 20) setTimeout(tick, 3000);
+      else { store.set('lsc-pay', null); const w = document.getElementById('payWait'); if (w) w.textContent = L('pay_late'); }
+    };
+    setTimeout(tick, 1500);
+  }
 }
 
 async function viewCourse(id) {

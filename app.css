@@ -341,3 +341,4 @@ dialog.share::backdrop{background:#000a}
 .lessons.locked .lk{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 16px;min-height:56px;color:var(--mute)}
 .lessons.locked .dot{border:0;font-size:15px}
 .chead .note{color:#cfcac4}
+.paywait{background:#fff3;border-inline-start:4px solid var(--red);padding:10px 14px;border-radius:4px;color:#fff;font-weight:600}
