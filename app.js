@@ -96,6 +96,7 @@ function viewHome() {
   document.title = L('site_title');
   const first = user ? (user.user_metadata?.nom || '').trim().split(/\s+/)[0] : '';
   const inprog = catalogue.filter(c => { const p = pct(c); return p > 0 && p < 100; }), finished = catalogue.filter(c => pct(c) === 100);
+  const keep = user ? [...inprog].sort((x, y) => (y.id === last?.c) - (x.id === last?.c)) : [];
   const doneAll = catalogue.reduce((a, c) => a + doneSet(c.id).size, 0);
   const DI = {
     play: '<svg viewBox="0 0 48 48"><path d="M17 12l20 12-20 12z" fill="var(--red)"/></svg>',
@@ -124,11 +125,10 @@ function viewHome() {
   </div></section>`}
 
   <section class="band" id="formations"><div class="in">
-    <h2>${L('courses_h')}</h2>
-    <p class="sub">${L('courses_sub')}</p>
+    ${keep.length ? `<div class="keep">${rail('rk', L('keep_h'), keep)}</div>` : ''}
+    ${rail('rc', L('courses_h'), catalogue, `<p class="sub">${L('courses_sub')}</p>
     <form class="search" id="sf" role="search"><input id="q" type="search" placeholder="${L('search_ph')}" aria-label="${L('search_label')}" autocomplete="off"></form>
-    <ul class="results" id="res"></ul>
-    <div class="grid">${catalogue.map(c => card(c)).join('')}</div>
+    <ul class="results" id="res"></ul>`)}
   </div></section>
 
   <section class="band alt"><div class="in">
@@ -168,6 +168,7 @@ function viewHome() {
   });
   });
   renderInstall();
+  bindRails();
 }
 
 function viewList(kind) {
@@ -182,14 +183,36 @@ function viewList(kind) {
 }
 
 function card(c) {
-  const p = pct(c);
-  return `<a class="course" href="#${c.id}">
-    <div class="hd">${ICONS[c.icon]}<h3>${esc(cs(c, 'short'))}</h3></div>
-    <p>${esc(cs(c, 'subtitle'))}</p>
-    <div class="meta"><span>${L('lessons', { n: c.lessons })}</span><span>${L('reading', { d: dur(c.min) })}</span><span>${esc(cs(c, 'level'))}</span></div>
-    <div class="prog" aria-label="${p} %"><i style="width:${p}%"></i></div>
-    <div class="ft"><span>${p ? L('pct_done', { p }) : L('not_started')}</span><span>${p ? L('cont') : L('start')}</span></div>
+  const p = pct(c), st = p === 100 ? 'done' : p > 0 ? 'prog' : 'new';
+  const last = store.get('lsc-last', null);
+  const href = last && last.c === c.id && p < 100 ? `${c.id}-${last.n}` : c.id;
+  return `<a class="course" href="#${href}">
+    <span class="im"><img src="icons/cours/${c.id}.svg" alt="" loading="lazy" width="320" height="180"></span>
+    <span class="bd">
+      <small>${L('type_online')}</small>
+      <h3>${esc(cs(c, 'short'))}</h3>
+      <span class="st s-${st}">${L('st_' + st)}${p && p < 100 ? ` · ${p} %` : ''}</span>
+      ${p && p < 100 ? `<span class="prog" aria-hidden="true"><i style="width:${p}%"></i></span>` : ''}
+      <span class="ft"><span>${L('lessons', { n: c.lessons })} · ${dur(c.min)}</span><b>${L('launch')}</b></span>
+    </span>
   </a>`;
+}
+function rail(id, title, list, extra = '') {
+  return `<div class="rhead"><h2>${title}</h2><div class="arr"><button type="button" data-r="${id}" data-d="-1" aria-label="${L('prev')}">‹</button><button type="button" data-r="${id}" data-d="1" aria-label="${L('next')}">›</button></div></div>${extra}
+    <div class="rail" id="${id}">${list.map(card).join('')}</div>`;
+}
+function bindRails() {
+  document.querySelectorAll('.arr button').forEach(b => {
+    const r = document.getElementById(b.dataset.r);
+    const upd = () => {
+      const max = r.scrollWidth - r.clientWidth, x = Math.abs(r.scrollLeft);
+      const btns = document.querySelectorAll(`.arr button[data-r="${r.id}"]`);
+      btns[0].disabled = x < 4; btns[1].disabled = x > max - 4;
+      btns[0].parentNode.hidden = max < 4;
+    };
+    b.onclick = () => r.scrollBy({ left: +b.dataset.d * (document.dir === 'rtl' ? -1 : 1) * r.clientWidth * .9, behavior: 'smooth' });
+    r.onscroll = upd; addEventListener('resize', upd); upd();
+  });
 }
 
 async function viewCourse(id) {
