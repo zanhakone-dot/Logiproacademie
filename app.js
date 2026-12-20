@@ -250,9 +250,13 @@ async function viewCourse(id) {
   </div>`;
   document.querySelectorAll('.files a').forEach(a => a.addEventListener('click', async e => {
     e.preventDefault();
-    const { data, error } = await sb.storage.from('cours').createSignedUrl(a.dataset.f, 600, { download: true });
-    if (error || !data) { toast(L('file_na')); return; }
-    location.href = data.signedUrl;
+    // Téléchargement direct du fichier (même pour les PDF et Word, que certains navigateurs ouvrent au lieu de les enregistrer).
+    toast(L('dl_wait'));
+    const { data, error } = await sb.storage.from('cours').download(a.dataset.f);
+    if (error || !data) { console.warn('download', a.dataset.f, error); toast(L('file_na')); return; }
+    const u = URL.createObjectURL(data), x = document.createElement('a');
+    x.href = u; x.download = a.dataset.f.split('/').pop(); document.body.appendChild(x); x.click(); x.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
   }));
 }
 
