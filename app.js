@@ -261,7 +261,7 @@ function viewBuy(meta) {
     btn.disabled = true; btn.textContent = L('pay_start');
     let res = null;
     try {
-      const { data, error } = await sb.functions.invoke('cinetpay-init', { body: { cours: meta.id } });
+      const { data, error } = await sb.functions.invoke('paiement-init', { body: { cours: meta.id } });
       if (error) { try { res = await error.context.json(); } catch (x) { res = null; } } else res = data;
     } catch (e) { res = null; }
     btn.disabled = false; btn.textContent = L('buy');
@@ -276,6 +276,15 @@ function viewBuy(meta) {
     let n = 0;
     const tick = async () => {
       if (location.hash !== '#' + meta.id) return;
+      // Tous les 5 essais (≈ 15 s), on demande aussi au serveur de revérifier le paiement auprès du prestataire.
+      if (n % 5 === 0) {
+        try {
+          const { data } = await sb.functions.invoke('paiement-init', { body: { cours: meta.id, verifier: true } });
+          if (data?.statut === 'cancelled' || data?.statut === 'failed') {
+            store.set('lsc-pay', null); const w = document.getElementById('payWait'); if (w) w.textContent = L('pay_cancel'); return;
+          }
+        } catch (e) {}
+      }
       delete ACCESS[meta.id];
       if (await hasAccess(meta)) { store.set('lsc-pay', null); toast(L('pay_ok')); viewCourse(meta.id); return; }
       if (++n < 20) setTimeout(tick, 3000);
@@ -551,6 +560,10 @@ addEventListener('hashchange', route);
   document.addEventListener('click', e => { if (e.target.closest('#shareBtn,[data-share]')) openShare(); });
   document.querySelectorAll('.langs button').forEach(b => b.addEventListener('click', () => { lang = b.dataset.l; applyLang(); renderUser(); route(); }));
   renderUser();
+  // Retour de la page de paiement (PayDunya revient sur l'accueil avec ?token=…) : on retourne sur la formation achetée.
+  const pend = store.get('lsc-pay', null);
+  if (/[?&]token=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+  if (pend && Date.now() - pend.t < 30 * 60e3 && (!location.hash || location.hash === '#' || location.hash === '#accueil')) { location.hash = pend.c; return; }
   route();
 })();
 
