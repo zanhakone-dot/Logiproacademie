@@ -399,3 +399,17 @@ dialog.share::backdrop{background:#000a}
 .auth .or::before,.auth .or::after{content:"";flex:1;border-top:1px solid var(--line)}
 .ms-btn{width:100%;justify-content:center;gap:10px;background:#fff;color:#141414;border:2px solid #8c8c8c;font-weight:700}
 .ms-btn:hover{border-color:#141414}
+
+/* QCM noté et certificat */
+.qcm{max-width:860px}
+.qcm h1{margin:.2em 0 .3em}
+.qcm fieldset{border:1px solid var(--line);border-radius:8px;background:var(--card);padding:16px 18px;margin:0 0 16px;min-width:0}
+.qcm legend{float:left;width:100%;font-weight:700;padding:0;margin:0 0 8px}
+.qcm legend+label{clear:both}
+.qcm fieldset label{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:6px;cursor:pointer}
+.qcm fieldset label:hover{background:var(--soft)}
+.qcm fieldset label:has(:checked){background:var(--soft);font-weight:600}
+.qcm input[type=radio]{width:20px;height:20px;margin:3px 0 0;flex:none;accent-color:var(--red)}
+.qcm .acc-act{margin-top:20px}
+#cert canvas{display:block;width:100%;height:auto;border:1px solid var(--line)}
+.qcta p{margin:0 0 14px}

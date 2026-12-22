@@ -347,6 +347,7 @@ async function viewCourse(id) {
   <div class="in cbody">
     <div>${secs.map(s => `<section class="sec"><h2>${esc(sec(s))}</h2><ul class="lessons">${c.toc.filter(t => t.sec === s).map(t => `
       <li class="${ds.has(t.n) ? 'done' : ''}"><a href="#${id}-${t.n}"><span class="dot">${ds.has(t.n) ? '✓' : t.n}</span><span class="t">${esc(tt(meta, t))}</span><span class="m">${t.min} min</span></a></li>`).join('')}</ul></section>`).join('')}
+      <section class="sec qcta"><h2>${L('q_cert')}</h2><p>${L('q_cta')}</p><a class="btn red" href="#${id}-qcm">${L('q_open')}</a></section>
     </div>
     <aside class="side">
       <h3>${L('downloads')}</h3>
@@ -407,6 +408,75 @@ async function viewLesson(id, n) {
     else { toast(L('t_bravo')); go(id); }
   });
   const cur = document.querySelector('.toc a.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
+}
+
+// ---------- QCM noté et certificat ----------
+// Les questions viennent de Supabase sans les réponses ; la correction et le certificat sont faits par le serveur.
+const shuffle = l => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+async function viewQcm(meta) {
+  if (!(await hasAccess(meta))) { go(meta.id); return; }
+  const id = meta.id;
+  document.title = L('q_title') + ' — ' + cs(meta, 'short');
+  const page = html => { app.innerHTML = `<section class="band"><div class="in qcm">
+    <p class="crumb"><a href="#formations">${L('nav_courses')}</a> / <a href="#${id}">${esc(cs(meta, 'short'))}</a> / ${L('q_title')}</p>${html}</div></section>`; };
+  page(`<p class="loading">${L('loading')}</p>`);
+  // Envoie d'abord les leçons cochées sur cet appareil : le serveur vérifie qu'elles sont toutes terminées.
+  const { data: srv, error: ep } = await sb.from('progression').select('lecons').eq('cours', id).eq('user_id', user.id);
+  if (!ep) {
+    const all = [...new Set([...(srv?.[0]?.lecons || []), ...doneSet(id)])];
+    if (all.length > (srv?.[0]?.lecons || []).length) await sb.from('progression').upsert({ user_id: user.id, cours: id, lecons: all, maj: new Date().toISOString() });
+  }
+  const { data: s, error } = await sb.rpc('qcm_sujet', { c: id });
+  if (location.hash !== `#${id}-qcm`) return;
+  const back = `<p><a class="btn ghost" href="#${id}">${L('q_back')}</a></p>`;
+  if (error || !s) { page(`<h1>${L('q_title')}</h1><p class="msg">${L(navigator.onLine ? 'q_soon' : 'q_offline')}</p>${back}`); return; }
+  if (s.certificat) { await showCert(meta, s.certificat, page); return; }
+  const intro = `<h1>${L('q_title')}</h1><p class="sub">${L('q_rule', { m: s.note_min })}</p>`;
+  if (s.faites < s.lecons) { page(`${intro}<p class="msg">${L('q_lessons', { n: s.faites, t: s.lecons })}</p>${back}`); return; }
+  if (!s.questions) {
+    const t = s.prochain_essai ? new Date(s.prochain_essai).toLocaleString(lang === 'ar' ? 'ar' : lang === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'long', timeStyle: 'short' }) : '';
+    page(`${intro}<p class="msg">${s.prochain_essai ? L('q_wait', { m: s.essais_max, d: t }) : L('q_soon')}</p>${back}`); return;
+  }
+  const qs = shuffle(s.questions);
+  page(`${intro}
+    <p class="note">${L('q_tries', { n: s.essais_restants })} ${L('q_name', { x: `<b>${esc(uname() || user.email)}</b>` })} <a href="#parametres">${L('q_name_edit')}</a></p>
+    ${lang === 'fr' ? '' : `<p class="msg">${L('q_fr')}</p>`}
+    <form id="qf" novalidate>${qs.map((q, i) => `<fieldset lang="fr" dir="ltr"><legend>${i + 1}. ${esc(q.question)}</legend>${shuffle(q.choix.map((x, k) => [x, k + 1])).map(([x, k]) => `<label><input type="radio" name="q${q.n}" value="${k}"><span>${esc(x)}</span></label>`).join('')}</fieldset>`).join('')}
+      <p class="err" id="qerr" role="alert"></p>
+      <button class="btn red" type="submit">${L('q_send')}</button></form>`);
+  document.getElementById('qf').addEventListener('submit', async e => {
+    e.preventDefault();
+    const err = document.getElementById('qerr'), btn = e.target.querySelector('button[type=submit]'), fd = new FormData(e.target);
+    const miss = qs.findIndex(q => !fd.get('q' + q.n));
+    if (miss >= 0) { err.textContent = L('q_missing', { n: miss + 1 }); e.target.querySelectorAll('fieldset')[miss].scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+    err.textContent = ''; btn.disabled = true;
+    const { data: r, error: ko } = await sb.rpc('qcm_corriger', { c: id, r: Object.fromEntries(qs.map(q => [q.n, +fd.get('q' + q.n)])) });
+    if (ko || !r) { btn.disabled = false; err.textContent = L('q_err'); return; }
+    if (r.certificat) { toast(L('q_pass', { n: r.note })); await showCert(meta, r.certificat, page); }
+    else page(`<h1>${L('q_score', { n: r.note })}</h1><p class="sub">${L('q_fail', { m: r.note_min })}</p>
+      <h2>${L('q_review')}</h2><ul>${(r.revoir || []).map(n => meta.toc.find(t => t.n === n)).filter(Boolean).map(t => `<li><a href="#${id}-${t.n}">${esc(tt(meta, t))}</a></li>`).join('')}</ul>
+      <p class="note">${L('q_tries', { n: r.essais_restants })}</p>
+      <p class="acc-act">${r.essais_restants ? `<button type="button" class="btn red" id="again">${L('q_again')}</button>` : ''}<a class="btn ghost" href="#${id}">${L('q_back')}</a></p>`);
+    document.getElementById('again')?.addEventListener('click', () => { viewQcm(meta); window.scrollTo(0, 0); });
+    window.scrollTo(0, 0);
+  });
+}
+// Le certificat est toujours en français, quelle que soit la langue du site.
+async function showCert(meta, c, page) {
+  const mods = meta.toc.filter(t => t.sec === 'Modules complémentaires').length, exo = meta.toc.filter(t => /^Exercice \d/.test(t.title)).length;
+  const cv = await window.CERTIFICAT.dessiner({ nom: c.nom, cours: meta.title, programme: meta.items, note: c.note, numero: c.numero,
+    detail: `${meta.lessons} leçons, dont ${mods} modules complémentaires et ${exo} exercices corrigés`,
+    date: new Date(c.delivre_le).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) });
+  if (location.hash !== `#${meta.id}-qcm`) return;
+  page(`<h1>${L('q_bravo')}</h1><p class="sub">${L('q_got', { n: c.note })}</p><div id="cert"></div>
+    <p class="acc-act"><button type="button" class="btn red" id="certDl">${L('q_dl')}</button><a class="btn ghost" href="#${meta.id}">${L('q_back')}</a></p>`);
+  cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', `${L('q_cert')} ${c.numero}, ${c.nom}, ${c.note}/100`);
+  document.getElementById('cert').append(cv);
+  document.getElementById('certDl').onclick = async () => {
+    const u = URL.createObjectURL(await window.CERTIFICAT.pdf(cv)), x = document.createElement('a');
+    x.href = u; x.download = `Certificat_${c.numero}.pdf`; document.body.appendChild(x); x.click(); x.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  };
 }
 
 // Nom affiché : saisi à l'inscription, ou fourni par Microsoft lors d'une connexion avec Outlook.
@@ -668,13 +738,15 @@ async function route() {
   try {
     if (!catalogue.length) catalogue = await getJSON('data/catalogue.json');
     const m = h.match(/^([a-z]+)-(\d+)$/);
-    const prot = (m && catalogue.some(c => c.id === m[1])) || catalogue.some(c => c.id === h);
+    const mq = h.match(/^([a-z]+)-qcm$/), qc = mq && catalogue.find(c => c.id === mq[1]);
+    const prot = qc || (m && catalogue.some(c => c.id === m[1])) || catalogue.some(c => c.id === h);
     if ((h === 'en-cours' || h === 'terminees') && !user) { store.set('lsc-want', h); viewAuth('connexion'); window.scrollTo(0, 0); return; }
     if (h === 'parametres') { await viewSettings(); window.scrollTo(0, 0); return; }
     if (h === 'connexion' && !user) { viewAuth('connexion'); window.scrollTo(0, 0); return; }
     if (h === 'compte' || h === 'connexion' || recovering) { viewAuth(); window.scrollTo(0, 0); return; }
     if ((h === 'en-cours' || h === 'terminees') && user) { viewList(h); window.scrollTo(0, 0); return; }
     if (prot && !user) { store.set('lsc-want', h); viewAuth('inscription'); window.scrollTo(0, 0); return; }
+    if (qc) { await viewQcm(qc); window.scrollTo(0, 0); return; }
     if (m && catalogue.some(c => c.id === m[1])) { await viewLesson(m[1], +m[2]); window.scrollTo(0, 0); }
     else if (catalogue.some(c => c.id === h)) { await viewCourse(h); window.scrollTo(0, 0); }
     else {
