@@ -1,5 +1,5 @@
 // Service worker : met le site et les cours en cache pour la lecture hors ligne.
-const VERSION = 'cours-v24';
+const VERSION = 'cours-v25';
 const SHELL = ["./", "index.html", "app.css", "app.js", "certificat.js", "config.js", "i18n.js", "vendor/supabase-2.119.2.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/logo-96.png", "icons/hero.jpg", "icons/connexion.jpg", "icons/cours/bases.svg", "icons/cours/distribution.svg", "icons/cours/stock.svg", "icons/cours/achats.svg", "icons/cours/moyens.svg", "icons/cours/flotte.svg", "icons/cours/projet.svg", "data/catalogue.json"];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));

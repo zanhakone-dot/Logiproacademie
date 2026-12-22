@@ -857,9 +857,24 @@ addEventListener('hashchange', route);
 
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {
   const hadSW = !!navigator.serviceWorker?.controller;
-  navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).then(r => r.update()).catch(() => {});
-  // Nouvelle version mise en ligne : on recharge une fois pour l'afficher tout de suite.
-  let reloaded = false;
-  navigator.serviceWorker?.addEventListener('controllerchange', () => { if (hadSW && !reloaded) { reloaded = true; location.reload(); } });
+  // Mise à jour automatique pour tous (site et application installée) : on cherche une nouvelle version
+  // au démarrage, chaque fois que l'élève revient sur l'appli, et toutes les 30 minutes.
+  navigator.serviceWorker?.register('sw.js', { updateViaCache: 'none' }).then(r => {
+    r.update();
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); });
+    setInterval(() => r.update().catch(() => {}), 30 * 60e3);
+  }).catch(() => {});
+  // Nouvelle version installée : on recharge la page pour l'afficher. La session et la progression sont conservées.
+  // Pas pendant un QCM ni pendant une saisie : on attend le prochain changement de page ou que l'appli passe en arrière-plan.
+  let reloaded = false, pending = false;
+  const busy = () => /-qcm$/.test(location.hash) || ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || !!document.querySelector('dialog[open]');
+  const doReload = () => { if (pending && !reloaded) { reloaded = true; location.reload(); } };
+  navigator.serviceWorker?.addEventListener('controllerchange', () => {
+    if (!hadSW) return;
+    pending = true;
+    if (!busy()) doReload();
+  });
+  addEventListener('hashchange', () => { if (pending && !/-qcm$/.test(location.hash)) doReload(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && !/-qcm$/.test(location.hash)) doReload(); });
 }
 }
