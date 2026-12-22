@@ -255,6 +255,18 @@ async function hasAccess(c) {
   catch (e) { return false; }
   return ACCESS[c.id];
 }
+// Documents réservés aux comptes premium : les leçons restent gratuites. Le blocage réel est fait par Supabase (a_documents).
+const DOCS = {}, PACK6 = 'https://bndoiauf.mychariow.com/prd_2201ivlc';
+async function hasDocs(c) {
+  if (!c.docs_paid) return hasAccess(c);
+  if (!user || !sb) return false;
+  if (isAdmin) return true;
+  const k = user.id + c.id;
+  if (DOCS[k] !== undefined) return DOCS[k];
+  try { const { data, error } = await sb.rpc('a_documents', { c: c.id }); if (error) throw error; DOCS[k] = data === true; }
+  catch (e) { return false; }
+  return DOCS[k];
+}
 function priceTxt(c) {
   const p = PRICES[c.id];
   return p && p.prix ? `${Number(p.prix).toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} ${esc(p.devise || 'FCFA')}` : L('paid');
@@ -278,23 +290,31 @@ function viewBuy(meta) {
     <div><section class="sec"><h2>${L('contents')}</h2><ul class="lessons locked">${meta.toc.map(t => `<li><span class="lk"><span class="dot">🔒</span><span class="t">${esc(tt(meta, t))}</span><span class="m">${t.min} min</span></span></li>`).join('')}</ul></section></div>
     <aside class="side"><h3>${L('program')}</h3><ul>${cs(meta, 'items').map(x => `<li>${esc(x)}</li>`).join('')}</ul></aside>
   </div>`;
-  const btn = document.getElementById('buyBtn');
-  btn.onclick = () => {
-    if (!user) { store.set('lsc-want', meta.id); go('compte'); return; }
-    if (!meta.buy_url) { toast(L('pay_soon')); return; }
-    let d = document.getElementById('buyDlg');
-    if (!d) { d = document.createElement('dialog'); d.id = 'buyDlg'; d.className = 'share'; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); }
-    d.innerHTML = `<div class="sh-in"><button type="button" class="sh-x" aria-label="${L('close')}">×</button>
-      <h2>${L('buy')}</h2>
-      <p>${L('buy_email', { e: `<b dir="ltr">${esc(user.email)}</b>` })}</p>
-      <p>${L('buy_auto')}</p>
-      <a class="btn red" style="width:100%;justify-content:center" href="${esc(meta.buy_url)}" target="_blank" rel="noopener" id="buyGo">${L('buy_go')}${PRICES[meta.id]?.prix ? ' · ' + priceTxt(meta) : ''}</a></div>`;
-    d.querySelector('.sh-x').onclick = () => d.close();
-    d.querySelector('#buyGo').onclick = () => { store.set('lsc-pay', { c: meta.id, t: Date.now() }); d.close(); startPayWait(meta); };
-    d.showModal();
-  };
+  document.getElementById('buyBtn').onclick = () => openBuy(meta);
+  resumePay(meta);
+}
+function resumePay(meta) {
   const pend = store.get('lsc-pay', null);
   if (pend && pend.c === meta.id && Date.now() - pend.t < 30 * 60e3 && user) startPayWait(meta);
+}
+// Fenêtre d'achat : une formation payante, ou les documents premium d'une formation gratuite (seuls ou avec le pack des 6).
+function openBuy(meta) {
+  if (!user) { store.set('lsc-want', meta.id); go('compte'); return; }
+  if (!meta.buy_url) { toast(L('pay_soon')); return; }
+  const docs = !!meta.docs_paid;
+  let d = document.getElementById('buyDlg');
+  if (!d) { d = document.createElement('dialog'); d.id = 'buyDlg'; d.className = 'share'; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); }
+  const link = (url, cls, txt) => `<a class="btn ${cls} buygo" href="${esc(url)}" target="_blank" rel="noopener">${txt}</a>`;
+  d.innerHTML = `<div class="sh-in"><button type="button" class="sh-x" aria-label="${L('close')}">×</button>
+    <h2>${L(docs ? 'prem_go' : 'buy')}</h2>
+    ${docs ? `<p>${L('prem_text', { x: esc(cs(meta, 'short')) })}</p>` : ''}
+    <p>${L('buy_email', { e: `<b dir="ltr">${esc(user.email)}</b>` })}</p>
+    <p>${L('buy_auto')}</p>
+    ${docs ? link(meta.buy_url, 'red', L('prem_one')) + link(PACK6, 'ghost', L('prem_all'))
+      : link(meta.buy_url, 'red', L('buy_go') + (PRICES[meta.id]?.prix ? ' · ' + priceTxt(meta) : ''))}</div>`;
+  d.querySelector('.sh-x').onclick = () => d.close();
+  d.querySelectorAll('.buygo').forEach(a => { a.onclick = () => { store.set('lsc-pay', { c: meta.id, t: Date.now() }); d.close(); startPayWait(meta); }; });
+  d.showModal();
 }
 
 // Attente de la confirmation du paiement : on revérifie l'accès toutes les 3 s pendant 1 min,
@@ -311,12 +331,12 @@ function startPayWait(meta) {
   let w = document.getElementById('payWait');
   const box = document.querySelector('.buy'); if (!box) return;
   if (!w) { box.insertAdjacentHTML('afterend', `<p class="paywait" id="payWait"></p>`); w = document.getElementById('payWait'); }
-  w.textContent = L('pay_check');
+  w.textContent = L(meta.docs_paid ? 'prem_check' : 'pay_check');
   let n = 0;
   const tick = async () => {
     if (location.hash !== '#' + meta.id) return;
-    delete ACCESS[meta.id];
-    if (await hasAccess(meta)) { store.set('lsc-pay', null); toast(L('pay_ok')); viewCourse(meta.id); return; }
+    delete ACCESS[meta.id]; delete DOCS[user?.id + meta.id];
+    if (await hasDocs(meta)) { store.set('lsc-pay', null); toast(L(meta.docs_paid ? 'prem_ok' : 'pay_ok')); viewCourse(meta.id); return; }
     if (++n < 20) payTimer = setTimeout(tick, 3000);
     else { const x = document.getElementById('payWait'); if (x) x.textContent = L('pay_late'); }
   };
@@ -326,7 +346,7 @@ function startPayWait(meta) {
 async function viewCourse(id) {
   const meta = catalogue.find(c => c.id === id);
   if (!(await hasAccess(meta))) return viewBuy(meta);
-  const c = await course(id);
+  const [c, docs] = await Promise.all([course(id), hasDocs(meta)]);
   const ds = doneSet(id), p = pct(meta);
   const next = c.toc.find(t => !ds.has(t.n)) || c.toc[0];
   document.title = cs(meta, 'short') + ' — Logipro Académie';
@@ -351,7 +371,9 @@ async function viewCourse(id) {
     </div>
     <aside class="side">
       <h3>${L('downloads')}</h3>
-      <ul class="files">${c.files.map(f => `<li><a href="#${id}" data-f="${esc(f.f)}"><span class="ty ${esc(f.k)}">${f.k === 'PowerPoint' ? 'PPT' : esc(f.k)}</span><span>${esc(fl(f))}<small>${esc(f.k)} · ${f.kb} ${L('kb')}</small></span></a></li>`).join('')}</ul>
+      ${docs ? '' : `<p class="note">${L('prem_note')}</p>
+      <div class="buy"><button type="button" class="btn red" id="premBtn">${L('prem_go')}</button></div>`}
+      <ul class="files${docs ? '' : ' locked'}">${c.files.map(f => `<li><a href="#${id}" data-f="${esc(f.f)}"><span class="ty ${esc(f.k)}">${f.k === 'PowerPoint' ? 'PPT' : esc(f.k)}</span><span>${esc(fl(f))}<small>${esc(f.k)} · ${f.kb} ${L('kb')}${docs ? '' : ' · 🔒 ' + L('prem')}</small></span></a></li>`).join('')}</ul>
       <p class="note">${L('files_fr')}</p>
       <h3 style="margin-top:26px">${L('program')}</h3>
       <ul>${cs(meta, 'items').map(x => `<li>${esc(x)}</li>`).join('')}</ul>
@@ -359,6 +381,7 @@ async function viewCourse(id) {
   </div>`;
   document.querySelectorAll('.files a').forEach(a => a.addEventListener('click', async e => {
     e.preventDefault();
+    if (!docs) { openBuy(meta); return; }
     // Téléchargement direct du fichier (même pour les PDF et Word, que certains navigateurs ouvrent au lieu de les enregistrer).
     toast(L('dl_wait'));
     const { data, error } = await sb.storage.from('cours').download(a.dataset.f);
@@ -367,6 +390,7 @@ async function viewCourse(id) {
     x.href = u; x.download = a.dataset.f.split('/').pop(); document.body.appendChild(x); x.click(); x.remove();
     setTimeout(() => URL.revokeObjectURL(u), 60000);
   }));
+  if (!docs) { document.getElementById('premBtn').onclick = () => openBuy(meta); resumePay(meta); }
 }
 
 async function viewLesson(id, n) {
@@ -582,7 +606,8 @@ async function viewSettings() {
   const th = store.get('lsc-theme', 'auto'), sz = store.get('lsc-size', 1);
   const seg = (name, opts, cur) => `<div class="seg" role="radiogroup" data-g="${name}">${opts.map(([v, t]) => `<button type="button" role="radio" data-v="${esc(String(v))}" aria-checked="${String(v) === String(cur)}">${t}</button>`).join('')}</div>`;
   const paid = catalogue.filter(c => c.paid);
-  const acc = user ? await Promise.all(paid.map(hasAccess)) : [];
+  const prem = catalogue.filter(c => c.docs_paid);
+  const [acc, dac] = user ? await Promise.all([paid, prem].map(l => Promise.all(l.map(hasDocs)))) : [[], []];
   const doneAll = catalogue.reduce((a, c) => a + doneSet(c.id).size, 0);
   const pwField = (id, lab) => `<label for="${id}">${lab}</label><div class="pw"><input id="${id}" type="password" autocomplete="new-password" minlength="6" required><button type="button" class="eye" aria-label="${L('show_pw')}" aria-pressed="false">${EYE}</button></div>`;
   app.innerHTML = `<section class="auth settings"><div class="sets">
@@ -610,6 +635,7 @@ async function viewSettings() {
       <h3>${L('st_size')}</h3>${seg('size', PREF_SZ.map((v, i) => [v, L('sz_' + (i + 1))]), sz)}
       <div class="doc stprev"><p>${L('st_preview')}</p></div></div>
     ${user && paid.length ? `<div class="card"><h2>${L('st_courses')}</h2><ul class="stc">${paid.map((c, i) => `<li><span><b>${esc(cs(c, 'short'))}</b><small class="${acc[i] ? 'ok' : ''}">${L(acc[i] ? 'st_has' : 'st_not')}</small></span><a class="btn ${acc[i] ? 'red' : 'ghost'}" href="#${c.id}">${L(acc[i] ? 'st_open' : 'st_see')}</a></li>`).join('')}</ul></div>` : ''}
+    ${user && prem.length ? `<div class="card"><h2>${L('st_docs')}</h2><p class="note">${L('st_docs_sub')}</p><ul class="stc">${prem.map((c, i) => `<li><span><b>${esc(cs(c, 'short'))}</b><small class="${dac[i] ? 'ok' : ''}">${L(dac[i] ? 'st_has' : 'st_docs_no')}</small></span><a class="btn ${dac[i] ? 'red' : 'ghost'}" href="#${c.id}">${L(dac[i] ? 'st_open' : 'st_see')}</a></li>`).join('')}</ul></div>` : ''}
     ${user ? `<div class="card"><h2>${L('st_progress')}</h2><p class="note">${L('st_prog_sub', { n: doneAll })}</p>
       <p class="acc-act" id="rstBox"><button type="button" class="btn ghost" id="rst" ${doneAll ? '' : 'disabled'}>${L('st_reset')}</button></p></div>
     ${isAdmin ? `<div class="card adm-c" id="admCard"><h2>${L('ad_h')}</h2><p class="note">${L('ad_sub')}</p>

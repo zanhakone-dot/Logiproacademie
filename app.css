@@ -420,3 +420,9 @@ dialog.share::backdrop{background:#000a}
 .bubble p{margin:8px 0;font-size:15px;line-height:1.5}
 .bubble .btn{margin-top:4px}
 @media(max-width:480px){.bubble{inset-inline-end:16px;bottom:calc(16px + env(safe-area-inset-bottom))}}
+/* Documents premium */
+.files.locked .ty{background:#8a827a}
+.side .buy{margin:0 0 16px}
+.side .paywait{background:var(--card);color:inherit}
+.buygo{width:100%;justify-content:center}
+.buygo+.buygo{margin-top:10px}
