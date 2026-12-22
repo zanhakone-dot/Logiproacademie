@@ -413,3 +413,10 @@ dialog.share::backdrop{background:#000a}
 .qcm .acc-act{margin-top:20px}
 #cert canvas{display:block;width:100%;height:auto;border:1px solid var(--line)}
 .qcta p{margin:0 0 14px}
+
+/* Bulle de rappel du certificat */
+.bubble{position:fixed;z-index:40;inset-inline-end:20px;bottom:calc(20px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 32px));background:var(--card);color:var(--ink);border:2px solid var(--red);border-radius:14px;padding:18px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
+.bubble b{display:block;font-size:18px;padding-inline-end:36px}
+.bubble p{margin:8px 0;font-size:15px;line-height:1.5}
+.bubble .btn{margin-top:4px}
+@media(max-width:480px){.bubble{inset-inline-end:16px;bottom:calc(16px + env(safe-area-inset-bottom))}}

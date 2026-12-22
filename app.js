@@ -461,8 +461,28 @@ async function viewQcm(meta) {
     window.scrollTo(0, 0);
   });
 }
+// Bulle de rappel du certificat : à l'accueil et à l'ouverture de chaque formation, une fois par visite.
+let bubbleTimer = null;
+function certBubble(h) {
+  clearTimeout(bubbleTimer); document.getElementById('bubble')?.remove();
+  if (!user || !sb) return;
+  const home = !h || h === 'accueil' || h === 'formations', last = store.get('lsc-last', null);
+  const c = catalogue.find(x => x.id === (home ? last?.c || 'bases' : h.replace(/-\d+$/, '')));
+  if (!c || (c.paid && ACCESS[c.id] !== true) || store.get('lsc-cert', []).includes(user.id + c.id)) return;
+  const key = 'lsc-bulle-' + (home ? 'accueil' : c.id);
+  try { if (sessionStorage.getItem(key)) return; } catch (e) {}
+  bubbleTimer = setTimeout(() => {
+    try { sessionStorage.setItem(key, '1'); } catch (e) {}
+    const left = c.lessons - doneSet(c.id).size;
+    document.body.insertAdjacentHTML('beforeend', `<aside id="bubble" class="bubble" role="status"><button type="button" class="sh-x" aria-label="${L('close')}">×</button>
+      <b>${L('b_title')}</b><p>${L('b_text', { x: esc(cs(c, 'short')) })}</p><p class="note">${left > 0 ? L('b_left', { n: left }) : L('b_ready')}</p>
+      <a class="btn red" href="#${c.id}-qcm">${L(left > 0 ? 'b_more' : 'q_open')}</a></aside>`);
+    document.querySelector('#bubble .sh-x').onclick = () => document.getElementById('bubble').remove();
+  }, 1500);
+}
 // Le certificat est toujours en français, quelle que soit la langue du site.
 async function showCert(meta, c, page) {
+  store.set('lsc-cert', [...new Set([...store.get('lsc-cert', []), user.id + meta.id])]); // plus de rappel pour cette formation
   const mods = meta.toc.filter(t => t.sec === 'Modules complémentaires').length, exo = meta.toc.filter(t => /^Exercice \d/.test(t.title)).length;
   const cv = await window.CERTIFICAT.dessiner({ nom: c.nom, cours: meta.title, programme: meta.items, note: c.note, numero: c.numero,
     detail: `${meta.lessons} leçons, dont ${mods} modules complémentaires et ${exo} exercices corrigés`,
@@ -734,6 +754,7 @@ function renderUser() {
 function go(h) { if (location.hash === '#' + h) route(); else location.hash = h; }
 
 async function route() {
+  clearTimeout(bubbleTimer); document.getElementById('bubble')?.remove();
   const h = decodeURIComponent(location.hash.slice(1));
   try {
     if (!catalogue.length) catalogue = await getJSON('data/catalogue.json');
@@ -747,10 +768,10 @@ async function route() {
     if ((h === 'en-cours' || h === 'terminees') && user) { viewList(h); window.scrollTo(0, 0); return; }
     if (prot && !user) { store.set('lsc-want', h); viewAuth('inscription'); window.scrollTo(0, 0); return; }
     if (qc) { await viewQcm(qc); window.scrollTo(0, 0); return; }
-    if (m && catalogue.some(c => c.id === m[1])) { await viewLesson(m[1], +m[2]); window.scrollTo(0, 0); }
-    else if (catalogue.some(c => c.id === h)) { await viewCourse(h); window.scrollTo(0, 0); }
+    if (m && catalogue.some(c => c.id === m[1])) { await viewLesson(m[1], +m[2]); window.scrollTo(0, 0); certBubble(h); }
+    else if (catalogue.some(c => c.id === h)) { await viewCourse(h); window.scrollTo(0, 0); certBubble(h); }
     else {
-      viewHome();
+      viewHome(); certBubble(h);
       if (h === 'formations' || h === 'installer') document.getElementById(h)?.scrollIntoView();
       else window.scrollTo(0, 0);
     }
