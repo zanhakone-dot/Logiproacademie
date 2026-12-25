@@ -462,3 +462,16 @@ dialog.share::backdrop{background:#000a}
 [dir=rtl] .csend svg{transform:scaleX(-1)}
 @media(max-width:600px){.chatp{padding:0}.chat{height:calc(100dvh - 106px);border:0;border-radius:0}}
 .foot a{color:#fff}
+
+/* pages légales */
+.legal{padding-top:28px;padding-bottom:56px}
+.legal article{max-width:760px;margin:0 auto}
+.legal h1{font-size:clamp(28px,5vw,40px);margin:0 0 12px}
+.legal h2{font-size:21px;margin:28px 0 8px}
+.legal mark{background:#ffe08a;color:#141414;padding:0 4px;border-radius:3px}
+.legal-av{border-inline-start:4px solid var(--red);background:var(--soft);padding:12px 14px;border-radius:4px}
+.legal .tw{overflow-x:auto}
+.legal-nav{margin-top:32px;border-top:1px solid var(--line);padding-top:16px}
+.foot .fl{display:flex;flex-wrap:wrap;gap:4px 18px}
+.sh-in .buylegal{font-size:13.5px;margin:14px 0 0}
+[dir=rtl] .legal th{text-align:left}

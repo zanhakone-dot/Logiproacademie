@@ -64,6 +64,7 @@ fr: {
   e_login: 'E-mail ou mot de passe incorrect.', e_exists: 'Un compte existe déjà avec cet e-mail. Choisissez « J’ai déjà un compte ».', e_pw: 'Le mot de passe doit contenir au moins 6 caractères.',
   e_mail: 'Adresse e-mail invalide.', e_confirm: 'Confirmez d’abord votre adresse avec le lien reçu par e-mail.', e_rate: 'Trop de tentatives. Réessayez dans quelques minutes.',
   e_load: 'Impossible de charger ce contenu : {x}. Vérifiez votre connexion puis rechargez la page.', e_course: 'ce cours n’est pas encore disponible',
+  lg_cgu: 'Conditions d’utilisation', lg_conf: 'Politique de confidentialité', lg_remb: 'Politique de remboursement', lg_buy: 'Avant de payer, consultez :', lg_fr: '',
   foot1: 'Formations BAC+2 à BAC+5 et professionnels · Édition 2026', foot2: 'Un compte gratuit est demandé pour accéder aux cours ; votre progression vous suit sur tous vos appareils.'
 },
 en: {
@@ -130,6 +131,7 @@ en: {
   e_login: 'Incorrect email or password.', e_exists: 'An account already exists with this email. Choose “I already have an account”.', e_pw: 'The password must be at least 6 characters long.',
   e_mail: 'Invalid email address.', e_confirm: 'Please confirm your address first with the link sent by email.', e_rate: 'Too many attempts. Try again in a few minutes.',
   e_load: 'Unable to load this content: {x}. Check your connection and reload the page.', e_course: 'this course is not available yet',
+  lg_cgu: 'Terms of use', lg_conf: 'Privacy policy', lg_remb: 'Refund policy', lg_buy: 'Before you pay, please read:', lg_fr: 'This page is available in French only.',
   foot1: 'Courses from associate to master’s level and for professionals · 2026 edition', foot2: 'A free account is required to access the courses; your progress follows you on all your devices.'
 },
 ar: {
@@ -196,6 +198,7 @@ ar: {
   e_login: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.', e_exists: 'يوجد حساب بهذا البريد الإلكتروني. اختر «لدي حساب بالفعل».', e_pw: 'يجب أن تتكون كلمة المرور من 6 أحرف على الأقل.',
   e_mail: 'عنوان بريد إلكتروني غير صالح.', e_confirm: 'يرجى تأكيد عنوانك أولًا عبر الرابط المرسل بالبريد.', e_rate: 'محاولات كثيرة. أعد المحاولة بعد بضع دقائق.',
   e_load: 'تعذر تحميل هذا المحتوى: {x}. تحقق من اتصالك ثم أعد تحميل الصفحة.', e_course: 'هذا التكوين غير متاح بعد',
+  lg_cgu: 'شروط الاستخدام', lg_conf: 'سياسة الخصوصية', lg_remb: 'سياسة الاسترداد', lg_buy: 'قبل الدفع، يُرجى الاطلاع على:', lg_fr: 'هذه الصفحة متاحة بالفرنسية فقط.',
   foot1: 'تكوينات من باك+2 إلى باك+5 وللمهنيين · طبعة 2026', foot2: 'يلزم حساب مجاني للوصول إلى الدروس؛ يرافقك تقدمك على جميع أجهزتك.'
 }
 };

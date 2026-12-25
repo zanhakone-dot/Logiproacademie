@@ -320,7 +320,8 @@ function openBuy(meta, renew = null, docs = !!meta.docs_paid) {
     <p>${L('buy_email', { e: `<b dir="ltr">${esc(user.email)}</b>` })}</p>
     <p>${L(renew ? 'prem_add' : 'buy_auto')}</p>
     ${docs ? OFFRES.filter(o => o.lien).map((o, i) => link(o.lien, i ? 'red' : 'ghost', L('prem_offer', { n: o.jours, p: money(o.prix) }))).join('')
-      : link(meta.buy_url, 'red', L('buy_go'))}</div>`;
+      : link(meta.buy_url, 'red', L('buy_go'))}
+    <p class="buylegal">${L('lg_buy')} ${[['conditions', 'lg_cgu'], ['remboursement', 'lg_remb'], ['confidentialite', 'lg_conf']].map(([h, k]) => `<a href="#${h}" target="_blank">${L(k)}</a>`).join(' · ')}</p></div>`;
   d.querySelector('.sh-x').onclick = () => d.close();
   d.querySelectorAll('.buygo').forEach(a => { a.onclick = () => {
     d.close();
@@ -972,6 +973,7 @@ function go(h) { if (location.hash === '#' + h) route(); else location.hash = h;
 async function route() {
   clearTimeout(bubbleTimer); document.getElementById('bubble')?.remove();
   const h = decodeURIComponent(location.hash.slice(1));
+  if (window.LEGAL.titre(h) && !recovering) { document.title = window.LEGAL.titre(h) + ' — Logipro Académie'; app.innerHTML = window.LEGAL.html(h, L('home'), L('lg_fr')); window.scrollTo(0, 0); return; }
   try {
     if (!catalogue.length) catalogue = await getJSON('data/catalogue.json');
     const m = h.match(/^([a-z]+)-(\d+)$/);
