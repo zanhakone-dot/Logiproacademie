@@ -73,6 +73,7 @@ window.LEGAL = (() => {
         <tr><td>Paiements : adresse e-mail, formation ou accès choisi, date, référence et informations transmises par Chariow</td><td>Ouvrir vos accès, traiter les remboursements et tenir nos comptes</td></tr>
         <tr><td>Messages au support et réponses</td><td>Répondre à vos questions</td></tr>
         <tr><td>Données techniques de connexion, comme l’adresse IP</td><td>Faire fonctionner et protéger le site (traitées par nos hébergeurs)</td></tr>
+        <tr><td>Statistiques de visite anonymes : pages vues, site d’où vient la visite, pays, navigateur, vitesse d’affichage</td><td>Mesurer la fréquentation et améliorer le site</td></tr>
       </tbody></table></div>
       <p>Le nom, l’adresse e-mail et le mot de passe sont nécessaires pour créer un compte. Sans eux, vous pouvez visiter le site mais pas ouvrir les cours. Nous ne vendons pas vos données et n’affichons pas de publicité.</p>
       <h2>3. Assistant automatique du support</h2>
@@ -83,7 +84,7 @@ window.LEGAL = (() => {
         <li><b>Supabase</b> : comptes, cours et base de données.</li>
         <li><b>Chariow</b> et ses prestataires de paiement : paiement des accès, selon leurs propres règles.</li>
         <li><b>Anthropic</b> : assistant automatique du support.</li>
-        <li><b>Cloudflare</b> : hébergement des pages du site.</li>
+        <li><b>Cloudflare</b> : hébergement des pages du site et mesure d’audience anonyme (Cloudflare Web Analytics).</li>
         <li><b>Google Fonts</b> : polices d’écriture ; votre navigateur lui transmet votre adresse IP.</li>
         <li><b>Microsoft</b> : seulement si vous choisissez de vous connecter avec un compte Microsoft.</li>
       </ul>
@@ -95,7 +96,7 @@ window.LEGAL = (() => {
         <li>Preuves de paiement : dix ans, durée de conservation des documents électroniques prévue par la loi n° 2013-546, même si le compte est supprimé.</li>
       </ul>
       <h2>6. Données gardées sur votre appareil</h2>
-      <p>Le site n’utilise pas de cookie publicitaire ni de mesure d’audience. Il enregistre dans votre navigateur votre connexion, votre langue, vos préférences d’affichage, votre progression et une copie des pages pour la lecture hors ligne. Vous pouvez tout effacer dans les réglages du navigateur.</p>
+      <p>Le site n’utilise pas de cookie publicitaire. Pour connaître sa fréquentation, il utilise Cloudflare Web Analytics, un outil de mesure d’audience anonyme : il ne dépose pas de cookie, n’enregistre rien sur votre appareil et ne vous suit pas individuellement. Le site enregistre dans votre navigateur votre connexion, votre langue, vos préférences d’affichage, votre progression et une copie des pages pour la lecture hors ligne. Vous pouvez tout effacer dans les réglages du navigateur.</p>
       <h2>7. Vos droits</h2>
       <p>Selon la loi n° 2013-450 du 19 juin 2013, vous pouvez demander à consulter vos données, à les corriger, à les supprimer, à en recevoir une copie, ou vous opposer à leur utilisation pour un motif légitime. Écrivez à ${mail()} ou par ${sup}. Nous répondons sous ${i('reponse')}. Vous pouvez aussi vous adresser à l’ARTCI, l’autorité ivoirienne de protection des données.</p>
       <h2>8. Mineurs</h2>
