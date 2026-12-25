@@ -469,7 +469,6 @@ dialog.share::backdrop{background:#000a}
 .legal h1{font-size:clamp(28px,5vw,40px);margin:0 0 12px}
 .legal h2{font-size:21px;margin:28px 0 8px}
 .legal mark{background:#ffe08a;color:#141414;padding:0 4px;border-radius:3px}
-.legal-av{border-inline-start:4px solid var(--red);background:var(--soft);padding:12px 14px;border-radius:4px}
 .legal .tw{overflow-x:auto}
 .legal-nav{margin-top:32px;border-top:1px solid var(--line);padding-top:16px}
 .foot .fl{display:flex;flex-wrap:wrap;gap:4px 18px}

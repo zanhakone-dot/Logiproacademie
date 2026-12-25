@@ -1,7 +1,6 @@
 // Pages légales : conditions d'utilisation, confidentialité, remboursement (en français, seule version qui fait foi).
 // À compléter : remplir INFO ci-dessous. Tant qu'un champ est vide, la page affiche son intitulé entre crochets.
 window.LEGAL = (() => {
-  const RELU = false; // passer à true après relecture par un juriste : le bandeau « version provisoire » disparaît
   const MAJ = '25 décembre 2026';
   const INFO = {
     editeur: ['LogiPro Academie', 'nom et prénoms, ou raison sociale'],
@@ -150,7 +149,6 @@ window.LEGAL = (() => {
       <p class="crumb"><a href="#accueil">${retour}</a></p>
       <h1>${PAGES[h][0]}</h1>
       ${note ? `<p class="note" dir="auto">${note}</p>` : ''}
-      ${RELU ? '' : '<p class="legal-av" role="note"><b>Version provisoire.</b> Ce texte doit être complété et relu par un juriste avant sa mise en ligne définitive. Les passages entre crochets restent à remplir.</p>'}
       <p class="note">Dernière mise à jour : ${MAJ}</p>
       ${PAGES[h][1]()}
       <p class="legal-nav">${Object.keys(PAGES).filter(k => k !== h).map(k => `<a href="#${k}">${PAGES[k][0]}</a>`).join(' · ')}</p>
