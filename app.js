@@ -246,6 +246,7 @@ const ACCESS = {}; let PRICES = {};
 async function loadPrices() {
   if (!sb) return;
   try { const { data } = await sb.from('formations_payantes').select('cours,prix,devise'); (data || []).forEach(p => { PRICES[p.cours] = p; }); } catch (e) {}
+  try { const { data } = await sb.from('offres_premium').select('code,jours,prix,lien').order('jours'); if (data && data.length) OFFRES = data; } catch (e) {}
 }
 async function hasAccess(c) {
   if (!c || !c.paid) return true;
@@ -255,18 +256,26 @@ async function hasAccess(c) {
   catch (e) { return false; }
   return ACCESS[c.id];
 }
-// Documents réservés aux comptes premium : les leçons restent gratuites. Le blocage réel est fait par Supabase (a_documents).
-const DOCS = {}, PACK6 = 'https://bndoiauf.mychariow.com/prd_2201ivlc';
+// Premium à durée limitée : documents, QCM et certificat. Les leçons restent gratuites.
+// Le blocage réel est fait par Supabase (a_documents, qcm_sujet, qcm_corriger).
+const DOCS = {};
+let OFFRES = [{ code: 'premium20', jours: 20, prix: 2000 }, { code: 'premium60', jours: 60, prix: 4000 }];
 async function hasDocs(c) {
   if (!c.docs_paid) return hasAccess(c);
   if (!user || !sb) return false;
   if (isAdmin) return true;
-  const k = user.id + c.id;
-  if (DOCS[k] !== undefined) return DOCS[k];
-  try { const { data, error } = await sb.rpc('a_documents', { c: c.id }); if (error) throw error; DOCS[k] = data === true; }
+  const k = user.id + c.id, m = DOCS[k];
+  if (m && Date.now() - m.t < 60e3) return m.v; // revérifié chaque minute, à cause de l'échéance
+  try { const { data, error } = await sb.rpc('a_documents', { c: c.id }); if (error) throw error; DOCS[k] = { v: data === true, t: Date.now() }; }
   catch (e) { return false; }
-  return DOCS[k];
+  return DOCS[k].v;
 }
+// Date de fin du premium, ou null s'il n'est pas en cours
+async function premiumEnd() {
+  try { const { data } = await sb.from('abonnements').select('fin').eq('user_id', user.id); const f = data?.[0] && new Date(data[0].fin); return f > new Date() ? f : null; }
+  catch (e) { return null; }
+}
+const money = n => `${Number(n).toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} FCFA`;
 function priceTxt(c) {
   const p = PRICES[c.id];
   return p && p.prix ? `${Number(p.prix).toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} ${esc(p.devise || 'FCFA')}` : L('paid');
@@ -297,23 +306,27 @@ function resumePay(meta) {
   const pend = store.get('lsc-pay', null);
   if (pend && pend.c === meta.id && Date.now() - pend.t < 30 * 60e3 && user) startPayWait(meta);
 }
-// Fenêtre d'achat : une formation payante, ou les documents premium d'une formation gratuite (seuls ou avec le pack des 6).
-function openBuy(meta) {
+// Fenêtre d'achat : une formation payante, ou une offre premium.
+function openBuy(meta, renew = false) {
   if (!user) { store.set('lsc-want', meta.id); go('compte'); return; }
-  if (!meta.buy_url) { toast(L('pay_soon')); return; }
+  if (!(meta.docs_paid ? OFFRES.some(o => o.lien) : meta.buy_url)) { toast(L('pay_soon')); return; }
   const docs = !!meta.docs_paid;
   let d = document.getElementById('buyDlg');
   if (!d) { d = document.createElement('dialog'); d.id = 'buyDlg'; d.className = 'share'; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); }
   const link = (url, cls, txt) => `<a class="btn ${cls} buygo" href="${esc(url)}" target="_blank" rel="noopener">${txt}</a>`;
   d.innerHTML = `<div class="sh-in"><button type="button" class="sh-x" aria-label="${L('close')}">×</button>
-    <h2>${L(docs ? 'prem_go' : 'buy')}</h2>
-    ${docs ? `<p>${L('prem_text', { x: esc(cs(meta, 'short')) })}</p>` : ''}
+    <h2>${L(docs ? (renew ? 'prem_renew' : 'prem_go') : 'buy')}</h2>
+    ${docs ? `<p>${L('prem_text')}</p>` : ''}
     <p>${L('buy_email', { e: `<b dir="ltr">${esc(user.email)}</b>` })}</p>
-    <p>${L('buy_auto')}</p>
-    ${docs ? link(meta.buy_url, 'red', L('prem_one')) + link(PACK6, 'ghost', L('prem_all'))
+    <p>${L(renew ? 'prem_add' : 'buy_auto')}</p>
+    ${docs ? OFFRES.filter(o => o.lien).map((o, i) => link(o.lien, i ? 'red' : 'ghost', L('prem_offer', { n: o.jours, p: money(o.prix) }))).join('')
       : link(meta.buy_url, 'red', L('buy_go') + (PRICES[meta.id]?.prix ? ' · ' + priceTxt(meta) : ''))}</div>`;
   d.querySelector('.sh-x').onclick = () => d.close();
-  d.querySelectorAll('.buygo').forEach(a => { a.onclick = () => { store.set('lsc-pay', { c: meta.id, t: Date.now() }); d.close(); startPayWait(meta); }; });
+  d.querySelectorAll('.buygo').forEach(a => { a.onclick = () => {
+    d.close(); if (renew) return;
+    store.set('lsc-pay', { c: meta.id, t: Date.now() });
+    if (location.hash === '#' + meta.id) startPayWait(meta); else go(meta.id);
+  }; });
   d.showModal();
 }
 
@@ -367,7 +380,7 @@ async function viewCourse(id) {
   <div class="in cbody">
     <div>${secs.map(s => `<section class="sec"><h2>${esc(sec(s))}</h2><ul class="lessons">${c.toc.filter(t => t.sec === s).map(t => `
       <li class="${ds.has(t.n) ? 'done' : ''}"><a href="#${id}-${t.n}"><span class="dot">${ds.has(t.n) ? '✓' : t.n}</span><span class="t">${esc(tt(meta, t))}</span><span class="m">${t.min} min</span></a></li>`).join('')}</ul></section>`).join('')}
-      <section class="sec qcta"><h2>${L('q_cert')}</h2><p>${L('q_cta')}</p><a class="btn red" href="#${id}-qcm">${L('q_open')}</a></section>
+      <section class="sec qcta"><h2>${L('q_cert')}</h2><p>${L('q_cta')}</p>${docs ? '' : `<p class="note">🔒 ${L('prem_q')}</p>`}<a class="btn red" href="#${id}-qcm">${L('q_open')}</a></section>
     </div>
     <aside class="side">
       <h3>${L('downloads')}</h3>
@@ -392,6 +405,38 @@ async function viewCourse(id) {
   }));
   if (!docs) { document.getElementById('premBtn').onclick = () => openBuy(meta); resumePay(meta); }
 }
+
+// Comptes non premium : copie, impression et captures d'écran gênées pendant la lecture.
+// C'est une dissuasion : aucun site web ne peut empêcher réellement une capture d'écran ou une photo de l'écran.
+async function guardLesson(meta) {
+  const doc = document.querySelector('.doc'); if (!doc || !meta.docs_paid || isAdmin) return;
+  doc.classList.add('guard'); // verrouillé d'abord, ouvert si le compte est premium
+  if (await hasDocs(meta)) { doc.classList.remove('guard'); return; }
+  const mail = esc(user?.email || '');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="190"><text x="10" y="150" transform="rotate(-24 10 150)" font-family="sans-serif" font-size="15" fill="#808080" fill-opacity=".28">${mail}</text></svg>`;
+  doc.style.setProperty('--wm', `url("data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g, '%27')}")`);
+  doc.insertAdjacentHTML('beforebegin', `<p class="note guardnote">${L('prem_guard')} <button type="button" class="lnk" id="premLes">${L('prem_go')}</button></p>`);
+  document.getElementById('premLes').onclick = () => openBuy(meta);
+}
+const guarded = () => document.querySelector('.doc.guard');
+const veil = on => guarded()?.classList.toggle('flou', on);
+['copy', 'cut', 'contextmenu', 'dragstart', 'selectstart'].forEach(ev => document.addEventListener(ev, e => {
+  if (e.target instanceof Node && guarded()?.contains(e.target)) e.preventDefault();
+}));
+addEventListener('blur', () => veil(true));
+addEventListener('focus', () => veil(false));
+document.addEventListener('pointerdown', () => veil(false));
+document.addEventListener('keydown', e => {
+  if (!guarded()) return;
+  const k = (e.key || '').toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && ['p', 's'].includes(k) && !e.shiftKey) { e.preventDefault(); toast(L('prem_guard')); }
+  if (k === 'printscreen' || (e.metaKey && e.shiftKey)) veil(true);
+});
+document.addEventListener('keyup', e => {
+  if (e.key !== 'PrintScreen' || !guarded()) return;
+  navigator.clipboard?.writeText('').catch(() => {});
+  veil(true); toast(L('prem_guard')); setTimeout(() => { if (document.hasFocus()) veil(false); }, 1500);
+});
 
 async function viewLesson(id, n) {
   const meta = catalogue.find(c => c.id === id);
@@ -424,6 +469,7 @@ async function viewLesson(id, n) {
       </div>
     </article>
   </div>`;
+  guardLesson(meta);
   document.getElementById('jump').addEventListener('change', e => go(`${id}-${e.target.value}`));
   document.getElementById('mark').addEventListener('click', () => {
     if (ds.has(n)) { setDone(id, n, false); toast(L('t_unmarked')); viewLesson(id, n); return; }
@@ -453,6 +499,11 @@ async function viewQcm(meta) {
   const { data: s, error } = await sb.rpc('qcm_sujet', { c: id });
   if (location.hash !== `#${id}-qcm`) return;
   const back = `<p><a class="btn ghost" href="#${id}">${L('q_back')}</a></p>`;
+  if (!s && meta.docs_paid && navigator.onLine && !(await hasDocs(meta))) {
+    page(`<h1>${L('q_title')}</h1><p class="msg">🔒 ${L('prem_q')}</p><p>${L('prem_text')}</p>
+      <p class="acc-act"><button type="button" class="btn red" id="premBtn">${L('prem_go')}</button><a class="btn ghost" href="#${id}">${L('q_back')}</a></p>`);
+    document.getElementById('premBtn').onclick = () => openBuy(meta); return;
+  }
   if (error || !s) { page(`<h1>${L('q_title')}</h1><p class="msg">${L(navigator.onLine ? 'q_soon' : 'q_offline')}</p>${back}`); return; }
   if (s.certificat) { await showCert(meta, s.certificat, page); return; }
   const intro = `<h1>${L('q_title')}</h1><p class="sub">${L('q_rule', { m: s.note_min })}</p>`;
@@ -499,7 +550,7 @@ function certBubble(h) {
     try { sessionStorage.setItem(key, '1'); } catch (e) {}
     const left = c.lessons - doneSet(c.id).size;
     document.body.insertAdjacentHTML('beforeend', `<aside id="bubble" class="bubble" role="status"><button type="button" class="sh-x" aria-label="${L('close')}">×</button>
-      <b>${L('b_title')}</b><p>${L('b_text', { x: esc(cs(c, 'short')) })}</p><p class="note">${left > 0 ? L('b_left', { n: left }) : L('b_ready')}</p>
+      <b>${L('b_title')}</b><p>${L('b_text', { x: esc(cs(c, 'short')) })}</p><p class="note">${left > 0 ? L('b_left', { n: left }) : L('b_ready')}${c.docs_paid && !DOCS[user.id + c.id]?.v && !isAdmin ? ' ' + L('prem_q') : ''}</p>
       <a class="btn red" href="#${c.id}-qcm">${L(left > 0 ? 'b_more' : 'q_open')}</a></aside>`);
     document.querySelector('#bubble .sh-x').onclick = () => document.getElementById('bubble').remove();
   }, 1500);
@@ -608,6 +659,7 @@ async function viewSettings() {
   const paid = catalogue.filter(c => c.paid);
   const prem = catalogue.filter(c => c.docs_paid);
   const [acc, dac] = user ? await Promise.all([paid, prem].map(l => Promise.all(l.map(hasDocs)))) : [[], []];
+  const fin = user ? await premiumEnd() : null;
   const doneAll = catalogue.reduce((a, c) => a + doneSet(c.id).size, 0);
   const pwField = (id, lab) => `<label for="${id}">${lab}</label><div class="pw"><input id="${id}" type="password" autocomplete="new-password" minlength="6" required><button type="button" class="eye" aria-label="${L('show_pw')}" aria-pressed="false">${EYE}</button></div>`;
   app.innerHTML = `<section class="auth settings"><div class="sets">
@@ -635,7 +687,11 @@ async function viewSettings() {
       <h3>${L('st_size')}</h3>${seg('size', PREF_SZ.map((v, i) => [v, L('sz_' + (i + 1))]), sz)}
       <div class="doc stprev"><p>${L('st_preview')}</p></div></div>
     ${user && paid.length ? `<div class="card"><h2>${L('st_courses')}</h2><ul class="stc">${paid.map((c, i) => `<li><span><b>${esc(cs(c, 'short'))}</b><small class="${acc[i] ? 'ok' : ''}">${L(acc[i] ? 'st_has' : 'st_not')}</small></span><a class="btn ${acc[i] ? 'red' : 'ghost'}" href="#${c.id}">${L(acc[i] ? 'st_open' : 'st_see')}</a></li>`).join('')}</ul></div>` : ''}
-    ${user && prem.length ? `<div class="card"><h2>${L('st_docs')}</h2><p class="note">${L('st_docs_sub')}</p><ul class="stc">${prem.map((c, i) => `<li><span><b>${esc(cs(c, 'short'))}</b><small class="${dac[i] ? 'ok' : ''}">${L(dac[i] ? 'st_has' : 'st_docs_no')}</small></span><a class="btn ${dac[i] ? 'red' : 'ghost'}" href="#${c.id}">${L(dac[i] ? 'st_open' : 'st_see')}</a></li>`).join('')}</ul></div>` : ''}
+    ${user && prem.length ? `<div class="card"><h2>${L('st_prem')}</h2>
+      <p>${isAdmin ? L('prem_admin') : fin ? L('prem_until', { d: `<b>${fin.toLocaleDateString(lang === 'ar' ? 'ar' : lang === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'long' })}</b>`, n: Math.ceil((fin - Date.now()) / 864e5) }) : L('prem_off')}</p>
+      ${!fin && !isAdmin && dac.some(Boolean) ? `<p class="note">${L('prem_perm', { x: esc(prem.filter((c, i) => dac[i]).map(c => cs(c, 'short')).join(', ')) })}</p>` : ''}
+      <p class="note">${L('prem_text')}</p>
+      ${isAdmin ? '' : `<p class="acc-act"><button type="button" class="btn red" id="premSet">${L(fin ? 'prem_renew' : 'prem_go')}</button></p>`}</div>` : ''}
     ${user ? `<div class="card"><h2>${L('st_progress')}</h2><p class="note">${L('st_prog_sub', { n: doneAll })}</p>
       <p class="acc-act" id="rstBox"><button type="button" class="btn ghost" id="rst" ${doneAll ? '' : 'disabled'}>${L('st_reset')}</button></p></div>
     ${isAdmin ? `<div class="card adm-c" id="admCard"><h2>${L('ad_h')}</h2><p class="note">${L('ad_sub')}</p>
@@ -644,6 +700,7 @@ async function viewSettings() {
       <p><a href="admin.html">${L('ad_full')} →</a></p></div>` : ''}
     <div class="card"><h2>${L('st_session')}</h2><p class="note">${L('logged_as')} <b>${esc(user.email)}</b></p><button type="button" class="btn ghost" id="out">${L('logout')}</button></div>` : ''}
   </div></section>`;
+  const ps = document.getElementById('premSet'); if (ps) ps.onclick = () => openBuy(prem.find(c => c.id === store.get('lsc-last', null)?.c) || prem[0], !!fin);
   bindEyes(app);
   app.querySelectorAll('.seg').forEach(g => g.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;

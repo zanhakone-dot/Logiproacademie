@@ -24,6 +24,8 @@ td{padding:8px 10px;border-top:1px solid var(--line)}
 .sw input:checked+i{background:#2e7d32}
 .sw input:checked+i::after{left:21px}
 .sw input:focus-visible+i{outline:3px solid var(--red);outline-offset:2px}
+.pm button{font:inherit;font-size:13px;padding:3px 8px;margin-top:4px;border:1px solid var(--line);border-radius:4px;background:none;color:inherit;cursor:pointer}
+.pm{white-space:nowrap}
 .sw small{font-size:13px;color:var(--mute);min-width:4.5em}
 </style>
 </head>
@@ -69,6 +71,30 @@ function bindAccess(list, payantes, achats) {
   }));
 }
 
+// Premium à durée limitée : date de fin et boutons de l'administrateur
+function premCell(fin) {
+  const f = fin && new Date(fin), on = f > new Date();
+  return `<b>${on ? 'jusqu’au ' + f.toLocaleDateString('fr-FR') : f ? 'terminé' : 'non'}</b><br><button type="button" data-j="20">+20 j</button> <button type="button" data-j="60">+60 j</button>${on ? ' <button type="button" data-j="0">Arrêter</button>' : ''}`;
+}
+function bindPremium(offres) {
+  root.querySelectorAll('.pm').forEach(td => td.addEventListener('click', async e => {
+    const j = e.target.dataset?.j; if (j === undefined) return;
+    if (j === '0' && !confirm('Arrêter le premium de ce compte maintenant ?')) return;
+    td.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    const { data, error } = await sb.rpc('admin_premium', { uid: td.dataset.u, j: +j });
+    if (error) { alert('Erreur : ' + error.message); td.querySelectorAll('button').forEach(b => { b.disabled = false; }); return; }
+    td.innerHTML = premCell(data);
+  }));
+  document.getElementById('off').addEventListener('submit', async e => {
+    e.preventDefault();
+    const fd = new FormData(e.target), msg = document.getElementById('offMsg');
+    msg.textContent = '…';
+    const res = await Promise.all(offres.map(o => sb.from('offres_premium').update({ lien: fd.get(o.code).trim() || null }).eq('code', o.code).select()));
+    const ko = res.find(x => x.error || !x.data?.length);
+    msg.textContent = ko ? 'Erreur : ' + (ko.error?.message || 'connectez-vous avec le compte administrateur.') : 'Enregistré.';
+  });
+}
+
 async function show() {
   try { (await (await fetch('data/catalogue.json', { cache: 'no-cache' })).json()).forEach(c => { NOMS[c.id] = c.short; }); } catch (e) {}
   const { data: { session } } = await sb.auth.getSession();
@@ -79,6 +105,8 @@ async function show() {
   const { data: docs } = await sb.from('documents_premium').select('cours');
   // Colonnes d'accès : les formations payantes, puis les formations gratuites dont les documents sont premium
   const payantes = complet && [...complet, ...(docs || []).map(d => ({ ...d, docs: true }))];
+  const { data: abos } = await sb.from('abonnements').select('user_id,fin');
+  const { data: offres } = await sb.from('offres_premium').select('code,jours,prix,lien').order('jours');
   const { data: achats } = await sb.from('achats').select('user_id,cours,paye_le,source');
   const done = {}; (prog || []).forEach(r => { done[r.user_id] = (done[r.user_id] || 0) + (r.lecons || []).length; });
   const list = prof || [];
@@ -87,12 +115,16 @@ async function show() {
   <section><h2>Inscrits</h2>
     ${list.length <= 1 && !error ? '<p class="note">Si vous ne voyez que votre propre compte alors que d’autres se sont inscrits, vérifiez que vous êtes connecté avec l’e-mail administrateur.</p>' : ''}
     <div class="kpis"><div><b>${list.length}</b>comptes</div><div><b>${week}</b>nouveaux cette semaine</div></div>
-    ${payantes ? (payantes.length ? `<p class="note">Formations payantes : cochez la case pour <b>donner l’accès</b> à un inscrit sans paiement, décochez-la pour <b>le bloquer</b>. « payé » = accès obtenu par paiement, « manuel » = accès donné par vous. Pour les colonnes « Documents », la case n’ouvre que les téléchargements : les leçons restent gratuites.</p>` : '') : '<p class="note">Pour gérer l’accès aux formations payantes, exécutez d’abord « 2_formations_payantes.sql » dans Supabase.</p>'}
+    ${payantes ? (payantes.length ? `<p class="note">Formations payantes : cochez la case pour <b>donner l’accès</b> à un inscrit sans paiement, décochez-la pour <b>le bloquer</b>. « payé » = accès obtenu par paiement, « manuel » = accès donné par vous. Les colonnes « Sans limite » ouvrent les documents, le QCM et le certificat d’une formation sans date de fin.</p>` : '') : '<p class="note">Pour gérer l’accès aux formations payantes, exécutez d’abord « 2_formations_payantes.sql » dans Supabase.</p>'}
     <p><input id="q" type="search" placeholder="Rechercher un nom ou un e-mail…" style="width:min(100%,380px);font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:6px"></p>
-    <div class="tw"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Inscrit le</th><th>Leçons terminées</th>${(payantes || []).map(p => `<th>${p.docs ? 'Documents : ' : ''}${esc(NOMS[p.cours] || p.cours)}</th>`).join('')}</tr></thead><tbody>
-    ${list.map(p => `<tr data-s="${esc(((p.nom || '') + ' ' + (p.email || '')).toLowerCase())}"><td>${esc(p.nom)}</td><td>${esc(p.email)}</td><td>${new Date(p.cree_le).toLocaleDateString('fr-FR')}</td><td>${done[p.id] || 0}</td>${(payantes || []).map(c => { const x = (achats || []).find(y => y.user_id === p.id && y.cours === c.cours); return `<td><label class="sw"><input type="checkbox" data-u="${p.id}" data-c="${esc(c.cours)}" ${x ? 'checked' : ''}><i></i><small>${x ? (['manuel', 'ancien'].includes(x.source) ? x.source : 'payé') : 'bloqué'}</small></label></td>`; }).join('')}</tr>`).join('')}
+    <div class="tw"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Inscrit le</th><th>Leçons terminées</th>${offres ? '<th>Premium</th>' : ''}${(payantes || []).map(p => `<th>${p.docs ? 'Sans limite : ' : ''}${esc(NOMS[p.cours] || p.cours)}</th>`).join('')}</tr></thead><tbody>
+    ${list.map(p => `<tr data-s="${esc(((p.nom || '') + ' ' + (p.email || '')).toLowerCase())}"><td>${esc(p.nom)}</td><td>${esc(p.email)}</td><td>${new Date(p.cree_le).toLocaleDateString('fr-FR')}</td><td>${done[p.id] || 0}</td>${offres ? `<td class="pm" data-u="${p.id}">${premCell((abos || []).find(a => a.user_id === p.id)?.fin)}</td>` : ''}${(payantes || []).map(c => { const x = (achats || []).find(y => y.user_id === p.id && y.cours === c.cours); return `<td><label class="sw"><input type="checkbox" data-u="${p.id}" data-c="${esc(c.cours)}" ${x ? 'checked' : ''}><i></i><small>${x ? (['manuel', 'ancien'].includes(x.source) ? x.source : 'payé') : 'bloqué'}</small></label></td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div>
   </section>
+  ${offres ? `<section><h2>Offres premium</h2>
+    <p>Collez ici le lien de chaque produit Chariow. Le bouton « Passer en premium » du site l’utilise aussitôt.</p>
+    <form id="off">${offres.map(o => `<p><label><b>${o.jours} jours · ${Number(o.prix).toLocaleString('fr-FR')} FCFA</b><br><input name="${esc(o.code)}" type="url" pattern="https://.*prd_.*" placeholder="https://…mychariow.com/prd_…" value="${esc(o.lien)}" style="width:min(100%,520px);font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:6px"></label></p>`).join('')}
+    <button class="btn red">Enregistrer les liens</button> <span id="offMsg" role="status"></span></form></section>` : ''}
   <section><h2>Déposer ou mettre à jour les cours</h2>
     <p>Décompressez <b>Contenu_cours_prive.zip</b> sur votre ordinateur, puis choisissez le dossier <b>contenu</b> qu’il contient. Les cours ne sont visibles que par les personnes connectées.</p>
     <p><label class="btn red" for="dir">Choisir le dossier « contenu »</label><input id="dir" type="file" webkitdirectory multiple hidden></p>
@@ -102,6 +134,7 @@ async function show() {
   <p><button class="btn ghost" id="out">Se déconnecter</button></p>`;
   document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); login(); });
   bindAccess(list, payantes || [], achats || []);
+  if (offres) bindPremium(offres);
   document.getElementById('dir').addEventListener('change', async e => {
     const files = [...e.target.files].filter(f => /(^|\/)(data|fichiers)\//.test(f.webkitRelativePath) && TYPES[f.name.split('.').pop()]);
     const log = document.getElementById('log'), bar = document.getElementById('bar');
