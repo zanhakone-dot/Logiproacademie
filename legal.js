@@ -24,7 +24,7 @@ window.LEGAL = (() => {
     conditions: ['Conditions d’utilisation', () => `
       <h2>1. Qui édite ce site</h2>
       <p>Le site Logipro Académie est édité par :</p>${editeur()}
-      <p>Le site est hébergé par GitHub, Inc. (service GitHub Pages), 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis. Les comptes et les cours sont stockés chez Supabase.</p>
+      <p>Le site est hébergé par Cloudflare, Inc. (service Cloudflare Workers), 101 Townsend St., San Francisco, CA 94107, États-Unis. Les comptes et les cours sont stockés chez Supabase.</p>
       <h2>2. Notre mission</h2>
       <p>Logipro Académie est un site de cours en ligne. Il aide les étudiants et les professionnels à se former et à faire avancer leur carrière. La plupart des leçons sont gratuites ; certains accès sont payants.</p>
       <p>Ces conditions s’appliquent à toute personne qui visite le site, crée un compte, suit une formation ou ouvre un accès payant. Le mot « nous » désigne l’éditeur du site.</p>
@@ -83,7 +83,7 @@ window.LEGAL = (() => {
         <li><b>Supabase</b> : comptes, cours et base de données.</li>
         <li><b>Chariow</b> et ses prestataires de paiement : paiement des accès, selon leurs propres règles.</li>
         <li><b>Anthropic</b> : assistant automatique du support.</li>
-        <li><b>GitHub</b> : hébergement des pages du site.</li>
+        <li><b>Cloudflare</b> : hébergement des pages du site.</li>
         <li><b>Google Fonts</b> : polices d’écriture ; votre navigateur lui transmet votre adresse IP.</li>
         <li><b>Microsoft</b> : seulement si vous choisissez de vous connecter avec un compte Microsoft.</li>
       </ul>
