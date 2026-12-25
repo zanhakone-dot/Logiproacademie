@@ -727,7 +727,6 @@ async function viewSupport() {
     <div class="card"><form id="supF" novalidate>
       <label for="supS">${L('sup_subj')}</label><select id="supS"><option value="">${L('sup_pick')}</option>${SUJETS.map(k => `<option value="${k}" ${d.s === k ? 'selected' : ''}>${L('sup_s')[k]}</option>`).join('')}</select>
       <label for="supM">${L('sup_msg')}</label><textarea id="supM" rows="6" maxlength="3000" placeholder="${L('sup_ph')}">${esc(d.m || '')}</textarea>
-      <p class="note" id="supI" hidden>${L('sup_ia_note')}</p>
       <p class="err" id="supE" role="alert"></p>
       <button class="btn red" type="submit">${L('sup_send')}</button></form></div>
     <div class="card" id="supC" hidden><h2>${L('sup_mine')}</h2><ul class="supl" id="supL"></ul></div>
@@ -755,7 +754,6 @@ async function viewSupport() {
     if (ok) toast(L('sup_ia_ok'));
     if (location.hash === '#support') supMaj(); else if (ok) supCheck();
   });
-  supIa().then(on => { const n = document.getElementById('supI'); if (n) n.hidden = !on; });
   const list = async () => {
     const { data, error } = await sb.from('support_messages').select('*').eq('user_id', user.id).order('id', { ascending: false }).limit(50);
     const ul = document.getElementById('supL'); if (!ul) return;
