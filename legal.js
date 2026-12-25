@@ -10,7 +10,7 @@ window.LEGAL = (() => {
     fiscal: ['', 'numéro de compte contribuable'],
     adresse: ['', 'adresse complète'],
     tel: ['', 'téléphone'],
-    email: ['', 'adresse e-mail de contact professionnelle'],
+    email: ['logiproacademie@gmail.com', 'adresse e-mail de contact professionnelle'],
     region: ['', 'région du projet Supabase'],
     artci: ['', 'numéro de déclaration ou d’autorisation ARTCI'],
     inactif: ['', 'durée, par exemple 3 ans'],
@@ -23,6 +23,7 @@ window.LEGAL = (() => {
   };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const i = k => INFO[k][0] ? esc(INFO[k][0]) : `<mark>[${INFO[k][1]}]</mark>`;
+  const mail = () => INFO.email[0] ? `<a href="mailto:${esc(INFO.email[0])}">${esc(INFO.email[0])}</a>` : i('email');
   const sup = '<a href="#support">Contacter le support</a>';
 
   const vendeur = () => `<ul>
@@ -32,7 +33,7 @@ window.LEGAL = (() => {
     <li>Identification fiscale : ${i('fiscal')}</li>
     <li>Adresse : ${i('adresse')}</li>
     <li>Téléphone : ${i('tel')}</li>
-    <li>E-mail : ${i('email')}</li></ul>`;
+    <li>E-mail : ${mail()}</li></ul>`;
 
   const PAGES = {
     conditions: ['Conditions d’utilisation', () => `
@@ -66,7 +67,7 @@ window.LEGAL = (() => {
       <h2>7. Utilisation des contenus</h2>
       <p>Les cours, documents, images, QCM et la marque Logipro Académie sont protégés. Vous pouvez les utiliser pour votre apprentissage personnel. Sans notre accord écrit, il est interdit de les revendre, de les publier, de les distribuer ou de partager votre compte.</p>
       <h2>8. Comportement et blocage d’un compte</h2>
-      <p>Il est interdit de frauder au QCM ou au paiement, de perturber le site ou d’envoyer des messages injurieux ou illégaux au support. En cas de manquement grave, nous pouvons bloquer le compte. Vous pouvez contester cette décision par e-mail : ${i('email')}.</p>
+      <p>Il est interdit de frauder au QCM ou au paiement, de perturber le site ou d’envoyer des messages injurieux ou illégaux au support. En cas de manquement grave, nous pouvons bloquer le compte. Vous pouvez contester cette décision par e-mail : ${mail()}.</p>
       <h2>9. Support et assistant automatique</h2>
       <p>Les messages envoyés au support peuvent recevoir une réponse d’un assistant utilisant l’intelligence artificielle. Il peut se tromper. Vous pouvez toujours demander une réponse de l’administrateur.</p>
       <h2>10. Disponibilité et responsabilité</h2>
@@ -78,7 +79,7 @@ window.LEGAL = (() => {
 
     confidentialite: ['Politique de confidentialité', () => `
       <h2>1. Responsable de vos données</h2>
-      <p>${i('vendeur')}, ${i('adresse')}, est responsable des données collectées par Logipro Académie. Contact : ${i('email')}. Formalités auprès de l’ARTCI, l’autorité ivoirienne de protection des données : ${i('artci')}.</p>
+      <p>${i('vendeur')}, ${i('adresse')}, est responsable des données collectées par Logipro Académie. Contact : ${mail()}. Formalités auprès de l’ARTCI, l’autorité ivoirienne de protection des données : ${i('artci')}.</p>
       <h2>2. Données collectées et utilisation</h2>
       <div class="tw"><table><thead><tr><th>Données</th><th>Pourquoi</th></tr></thead><tbody>
         <tr><td>Nom, adresse e-mail et mot de passe (stocké sous forme chiffrée, illisible pour nous). Avec Microsoft : nom et adresse e-mail de ce compte.</td><td>Créer et sécuriser votre compte</td></tr>
@@ -110,7 +111,7 @@ window.LEGAL = (() => {
       <h2>6. Données gardées sur votre appareil</h2>
       <p>Le site n’utilise pas de cookie publicitaire ni de mesure d’audience. Il enregistre dans votre navigateur votre connexion, votre langue, vos préférences d’affichage, votre progression et une copie des pages pour la lecture hors ligne. Vous pouvez tout effacer dans les réglages du navigateur.</p>
       <h2>7. Vos droits</h2>
-      <p>Selon la loi n° 2013-450 du 19 juin 2013, vous pouvez demander à consulter vos données, à les corriger, à les supprimer, à en recevoir une copie, ou vous opposer à leur utilisation pour un motif légitime. Écrivez à ${i('email')} ou par ${sup}. Nous répondons sous ${i('reponse')}. Vous pouvez aussi vous adresser à l’ARTCI.</p>
+      <p>Selon la loi n° 2013-450 du 19 juin 2013, vous pouvez demander à consulter vos données, à les corriger, à les supprimer, à en recevoir une copie, ou vous opposer à leur utilisation pour un motif légitime. Écrivez à ${mail()} ou par ${sup}. Nous répondons sous ${i('reponse')}. Vous pouvez aussi vous adresser à l’ARTCI.</p>
       <h2>8. Mineurs</h2>
       <p>Une personne de moins de 18 ans doit avoir l’accord d’un parent ou de son représentant légal. Celui-ci peut nous demander la suppression du compte.</p>
       <h2>9. Sécurité et modifications</h2>
@@ -131,7 +132,7 @@ window.LEGAL = (() => {
         <li>la formation livrée ne correspond pas à sa description.</li>
       </ul>
       <h2>5. Comment demander</h2>
-      <p>Écrivez par ${sup} ou à ${i('email')} en indiquant :</p>
+      <p>Écrivez par ${sup} ou à ${mail()} en indiquant :</p>
       <ul>
         <li>l’adresse e-mail utilisée pour le paiement ;</li>
         <li>la formation ou l’offre achetée ;</li>
