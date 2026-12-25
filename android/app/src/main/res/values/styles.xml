@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Transparent : évite un écran vide avant l'écran de démarrage -->
+    <style name="Theme.Logipro" parent="@android:style/Theme.Translucent.NoTitleBar" />
+</resources>

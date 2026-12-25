@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 et plus : écran de démarrage du système, avec l'icône de l'application sur fond blanc -->
+    <style name="Theme.Logipro" parent="@android:style/Theme.Translucent.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/fond_demarrage</item>
+    </style>
+</resources>

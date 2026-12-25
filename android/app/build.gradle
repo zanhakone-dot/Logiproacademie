@@ -1,0 +1,30 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    // Identifiant de l'application : il devient définitif au premier envoi sur Google Play.
+    namespace = 'com.logiproacademie.app'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'com.logiproacademie.app'
+        minSdk = 24 // Android 7, minimum de la bibliothèque TWA
+        targetSdk = 36 // Android 16, exigé par Google Play depuis le 31 août 2026
+        versionCode = 1 // à augmenter de 1 à chaque envoi sur Google Play
+        versionName = '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+            // Pas de clé ici : la signature se fait dans Android Studio (voir README.md).
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0'
+}

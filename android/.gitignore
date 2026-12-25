@@ -1,0 +1,18 @@
+# Fichiers produits par la compilation
+.gradle/
+build/
+.idea/
+*.iml
+local.properties
+
+# Clé de signature et fichiers signés : ne jamais les mettre dans le dépôt (il est public)
+*.jks
+*.keystore
+*.p12
+*.pepk
+*.pem
+keystore.properties
+*.aab
+*.apk
+/app/release/
+/app/debug/
