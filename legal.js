@@ -4,12 +4,8 @@ window.LEGAL = (() => {
   const MAJ = '25 décembre 2026';
   const INFO = {
     editeur: ['LogiPro Academie', 'nom et prénoms, ou raison sociale'],
-    forme: ['', 'forme juridique et capital social, si société'],
-    rccm: ['', 'numéro RCCM, si inscription'],
-    fiscal: ['', 'numéro de compte contribuable'],
     email: ['logiproacademie@gmail.com', 'adresse e-mail de contact professionnelle'],
     region: ['', 'région du projet Supabase'],
-    artci: ['', 'numéro de déclaration ou d’autorisation ARTCI'],
     inactif: ['', 'durée, par exemple 3 ans'],
     support: ['', 'durée, par exemple 2 ans'],
     preavis: ['', 'durée du préavis, par exemple 3 mois'],
@@ -23,9 +19,6 @@ window.LEGAL = (() => {
 
   const editeur = () => `<ul>
     <li>Nom : ${i('editeur')}</li>
-    <li>Forme juridique : ${i('forme')}</li>
-    <li>Registre du commerce : ${i('rccm')}</li>
-    <li>Identification fiscale : ${i('fiscal')}</li>
     <li>E-mail : ${mail()}</li></ul>`;
 
   const PAGES = {
@@ -73,7 +66,7 @@ window.LEGAL = (() => {
 
     confidentialite: ['Politique de confidentialité', () => `
       <h2>1. Responsable de vos données</h2>
-      <p>${i('editeur')} est responsable des données collectées par Logipro Académie. Contact : ${mail()}. Formalités auprès de l’ARTCI, l’autorité ivoirienne de protection des données : ${i('artci')}.</p>
+      <p>${i('editeur')} est responsable des données collectées par Logipro Académie. Contact : ${mail()}.</p>
       <h2>2. Données collectées et utilisation</h2>
       <div class="tw"><table><thead><tr><th>Données</th><th>Pourquoi</th></tr></thead><tbody>
         <tr><td>Nom, adresse e-mail et mot de passe (stocké sous forme chiffrée, illisible pour nous). Avec Microsoft : nom et adresse e-mail de ce compte.</td><td>Créer et sécuriser votre compte</td></tr>
@@ -105,7 +98,7 @@ window.LEGAL = (() => {
       <h2>6. Données gardées sur votre appareil</h2>
       <p>Le site n’utilise pas de cookie publicitaire ni de mesure d’audience. Il enregistre dans votre navigateur votre connexion, votre langue, vos préférences d’affichage, votre progression et une copie des pages pour la lecture hors ligne. Vous pouvez tout effacer dans les réglages du navigateur.</p>
       <h2>7. Vos droits</h2>
-      <p>Selon la loi n° 2013-450 du 19 juin 2013, vous pouvez demander à consulter vos données, à les corriger, à les supprimer, à en recevoir une copie, ou vous opposer à leur utilisation pour un motif légitime. Écrivez à ${mail()} ou par ${sup}. Nous répondons sous ${i('reponse')}. Vous pouvez aussi vous adresser à l’ARTCI.</p>
+      <p>Selon la loi n° 2013-450 du 19 juin 2013, vous pouvez demander à consulter vos données, à les corriger, à les supprimer, à en recevoir une copie, ou vous opposer à leur utilisation pour un motif légitime. Écrivez à ${mail()} ou par ${sup}. Nous répondons sous ${i('reponse')}. Vous pouvez aussi vous adresser à l’ARTCI, l’autorité ivoirienne de protection des données.</p>
       <h2>8. Mineurs</h2>
       <p>Une personne de moins de 18 ans doit avoir l’accord d’un parent ou de son représentant légal. Celui-ci peut nous demander la suppression du compte.</p>
       <h2>9. Sécurité et modifications</h2>
