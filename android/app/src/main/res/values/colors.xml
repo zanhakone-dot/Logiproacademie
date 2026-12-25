@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mêmes couleurs que manifest.webmanifest : theme_color et background_color -->
+<resources>
+    <color name="barre">#141414</color>
+    <color name="fond_demarrage">#FFFFFF</color>
+</resources>
