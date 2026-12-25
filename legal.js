@@ -4,7 +4,7 @@ window.LEGAL = (() => {
   const RELU = false; // passer à true après relecture par un juriste : le bandeau « version provisoire » disparaît
   const MAJ = '25 décembre 2026';
   const INFO = {
-    editeur: ['', 'nom et prénoms, ou raison sociale'],
+    editeur: ['LogiPro Academie', 'nom et prénoms, ou raison sociale'],
     forme: ['', 'forme juridique et capital social, si société'],
     rccm: ['', 'numéro RCCM, si inscription'],
     fiscal: ['', 'numéro de compte contribuable'],
