@@ -15,8 +15,7 @@ window.LEGAL = (() => {
     support: ['', 'durée, par exemple 2 ans'],
     preavis: ['', 'durée du préavis, par exemple 3 mois'],
     traitement: ['14 jours', 'délai, par exemple 14 jours'],
-    reponse: ['3 jours ouvrables', 'délai, par exemple 3 jours ouvrables'],
-    frais: ['', 'à préciser : frais de paiement remboursés ou non']
+    reponse: ['3 jours ouvrables', 'délai, par exemple 3 jours ouvrables']
   };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const i = k => INFO[k][0] ? esc(INFO[k][0]) : `<mark>[${INFO[k][1]}]</mark>`;
@@ -138,7 +137,7 @@ window.LEGAL = (() => {
       <h2>6. Remboursement</h2>
       <ul>
         <li>Après acceptation, le remboursement est envoyé sous ${i('traitement')}, si possible par le moyen de paiement utilisé.</li>
-        <li>Frais de paiement : ${i('frais')}.</li>
+        <li>Vous récupérez le montant payé, moins les frais prélevés par le prestataire de paiement.</li>
         <li>L’accès payé est fermé une fois la demande acceptée. Votre compte gratuit reste ouvert.</li>
       </ul>
       <h2>7. En cas de désaccord</h2>
