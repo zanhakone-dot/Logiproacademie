@@ -84,6 +84,7 @@ function bindAccess(list, payantes, achats) {
 }
 
 // Ce qu'est devenu un paiement reçu, en clair
+const recuState = r => !r ? '—' : r.statut === 'envoye' ? 'envoyé' : r.statut === 'echec' ? 'non envoyé : ' + (r.erreur || 'erreur inconnue') : 'envoi en cours';
 function payState(v, offres, prem, list) {
   const compte = v.email && list.some(p => (p.email || '').toLowerCase() === v.email.toLowerCase());
   const sans = 'aucun compte avec cet e-mail : ajoutez les jours à la main au bon compte';
@@ -224,9 +225,10 @@ async function show() {
   const payantes = complet && [...complet, ...(docs || []).map(d => ({ ...d, docs: true }))];
   const { data: abos } = await sb.from('abonnements').select('user_id,fin');
   const { data: offres } = await sb.from('offres_premium').select('code,jours,prix,lien').order('jours');
-  const [{ data: ventes, error: ev }, { data: prem }] = await Promise.all([
+  const [{ data: ventes, error: ev }, { data: prem }, { data: recus }] = await Promise.all([
     sb.from('chariow_ventes').select('id,recu_le,email,cours,reference,donnees').order('id', { ascending: false }).limit(15),
-    sb.from('abonnements_ventes').select('reference,applique_le')]);
+    sb.from('abonnements_ventes').select('reference,applique_le'),
+    sb.from('recus').select('reference,statut,erreur').order('maj_le', { ascending: false }).limit(200)]); // vide tant que 15_recu_email.sql n'est pas exécuté
   const { data: achats } = await sb.from('achats').select('user_id,cours,paye_le,source');
   const done = {}; (prog || []).forEach(r => { done[r.user_id] = (done[r.user_id] || 0) + (r.lecons || []).length; });
   const list = prof || [];
@@ -248,8 +250,8 @@ async function show() {
     <button class="btn red">Enregistrer les liens</button> <span id="offMsg" role="status"></span></form></section>` : ''}
   ${offres ? `<section><h2>Derniers paiements reçus de Chariow</h2>
     <p class="note">Un paiement absent de cette liste n’est jamais arrivé au site : vérifiez les livraisons du pulse dans Chariow.</p>
-    ${ev ? `<p class="err">${esc(ev.message)}</p>` : !ventes?.length ? '<p>Aucun paiement reçu.</p>' : `<div class="tw"><table><thead><tr><th>Reçu le</th><th>E-mail du paiement</th><th>Produit</th><th>État</th></tr></thead><tbody>
-    ${ventes.map(v => `<tr><td>${new Date(v.recu_le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(v.email || '—')}</td><td>${esc(v.donnees?.product?.name || v.donnees?.sale?.product?.name || '—')}</td><td>${esc(payState(v, offres, prem || [], list))}</td></tr>`).join('')}</tbody></table></div>`}</section>` : ''}
+    ${ev ? `<p class="err">${esc(ev.message)}</p>` : !ventes?.length ? '<p>Aucun paiement reçu.</p>' : `<div class="tw"><table><thead><tr><th>Reçu le</th><th>E-mail du paiement</th><th>Produit</th><th>État</th>${recus ? '<th>Reçu par e-mail</th>' : ''}</tr></thead><tbody>
+    ${ventes.map(v => `<tr><td>${new Date(v.recu_le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(v.email || '—')}</td><td>${esc(v.donnees?.product?.name || v.donnees?.sale?.product?.name || '—')}</td><td>${esc(payState(v, offres, prem || [], list))}</td>${recus ? `<td>${esc(recuState(recus.find(x => x.reference === v.reference)))}</td>` : ''}</tr>`).join('')}</tbody></table></div>`}</section>` : ''}
   <section><h2>Déposer ou mettre à jour les cours</h2>
     <p>Décompressez <b>Contenu_cours_prive.zip</b> sur votre ordinateur, puis choisissez le dossier <b>contenu</b> qu’il contient. Les cours ne sont visibles que par les personnes connectées.</p>
     <p><label class="btn red" for="dir">Choisir le dossier « contenu »</label><input id="dir" type="file" webkitdirectory multiple hidden></p>
