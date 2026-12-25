@@ -242,10 +242,9 @@ function bindRails() {
 
 
 // ---------- formations payantes ----------
-const ACCESS = {}; let PRICES = {};
+const ACCESS = {};
 async function loadPrices() {
   if (!sb) return;
-  try { const { data } = await sb.from('formations_payantes').select('cours,prix,devise'); (data || []).forEach(p => { PRICES[p.cours] = p; }); } catch (e) {}
   try { const { data } = await sb.from('offres_premium').select('code,jours,prix,lien').order('jours'); if (data && data.length) OFFRES = data; } catch (e) {}
 }
 async function hasAccess(c) {
@@ -277,10 +276,6 @@ async function premiumEnd() {
   catch (e) { return null; }
 }
 const money = n => `${Number(n).toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} FCFA`;
-function priceTxt(c) {
-  const p = PRICES[c.id];
-  return p && p.prix ? `${Number(p.prix).toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} ${esc(p.devise || 'FCFA')}` : L('paid');
-}
 function viewBuy(meta) {
   const prem = OFFRES.some(o => o.lien);
   document.title = cs(meta, 'short') + ' — Logipro Académie';
@@ -292,7 +287,7 @@ function viewBuy(meta) {
       <h1>${esc(cs(meta, 'title'))}</h1>
       <p class="l">${esc(cs(meta, 'subtitle'))}</p>
       <div class="meta"><span>${L('lessons', { n: meta.lessons })}</span><span>${L('reading', { d: dur(meta.min) })}</span><span>${esc(cs(meta, 'level'))}</span></div>
-      <div class="buy"><b>${priceTxt(meta)}</b><button type="button" class="btn red" id="buyBtn">${L('buy')}</button>${prem ? `<button type="button" class="btn ghost" id="premBtn">${L('prem_go')}</button>` : ''}</div>
+      <div class="buy"><button type="button" class="btn red" id="buyBtn">${L('buy')}</button>${prem ? `<button type="button" class="btn ghost" id="premBtn">${L('prem_go')}</button>` : ''}</div>
       <p class="note">${L('buy_note')}</p>
       ${prem ? `<p class="note">${L('prem_incl')}</p>` : ''}
       ${user && store.get('lsc-cert', []).includes(user.id + meta.id) ? `<p><a href="#${meta.id}-qcm">${L('q_cert')} →</a></p>` : ''}
@@ -325,7 +320,7 @@ function openBuy(meta, renew = null, docs = !!meta.docs_paid) {
     <p>${L('buy_email', { e: `<b dir="ltr">${esc(user.email)}</b>` })}</p>
     <p>${L(renew ? 'prem_add' : 'buy_auto')}</p>
     ${docs ? OFFRES.filter(o => o.lien).map((o, i) => link(o.lien, i ? 'red' : 'ghost', L('prem_offer', { n: o.jours, p: money(o.prix) }))).join('')
-      : link(meta.buy_url, 'red', L('buy_go') + (PRICES[meta.id]?.prix ? ' · ' + priceTxt(meta) : ''))}</div>`;
+      : link(meta.buy_url, 'red', L('buy_go'))}</div>`;
   d.querySelector('.sh-x').onclick = () => d.close();
   d.querySelectorAll('.buygo').forEach(a => { a.onclick = () => {
     d.close();

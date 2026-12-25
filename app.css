@@ -336,7 +336,6 @@ dialog.share::backdrop{background:#000a}
 .course .im .paidtag{position:absolute;top:10px;inset-inline-start:10px;background:var(--red)}
 .chead .paidtag{background:var(--red);margin-bottom:10px}
 .buy{display:flex;flex-wrap:wrap;align-items:center;gap:14px 18px;margin:18px 0 8px}
-.buy b{font-size:26px}
 .lessons.locked .lk{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 16px;min-height:56px;color:var(--mute)}
 .lessons.locked .dot{border:0;font-size:15px}
 .chead .note{color:#cfcac4}
