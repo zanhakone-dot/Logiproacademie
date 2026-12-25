@@ -622,7 +622,7 @@ function viewAuth(mode, msg) {
   if (user && !recovering) {
     app.innerHTML = `<section class="auth"><div class="card"><h1>${L('acc_title')}</h1>
       <p>${L('logged_as')} <b>${esc(uname() || user.email)}</b><br><span class="note">${esc(user.email)}</span></p>
-      <p class="acc-act"><a class="btn red" href="#formations">${L('see_courses')}</a><a class="btn ghost" href="#parametres">${L('settings')}</a>${supBtn()}
+      <p class="acc-act col"><a class="btn red" href="#formations">${L('see_courses')}</a><a class="btn ghost" href="#parametres">${L('settings')}</a>${supBtn()}
       <button class="btn ghost" id="out">${L('logout')}</button></p></div></section>`;
     document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); toast(L('t_logout')); go('accueil'); });
     return;

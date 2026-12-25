@@ -357,6 +357,8 @@ dialog.share::backdrop{background:#000a}
 .sets form .btn{width:auto}
 .sets input.ro{background:var(--soft);color:var(--mute)}
 .acc-act{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.acc-act.col{flex-direction:column}
+.acc-act.col .btn{width:100%;justify-content:center}
 .seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--soft);padding:4px;border-radius:8px}
 .seg button{flex:1 1 0;background:transparent;color:var(--mute);min-height:42px;padding:8px 10px;justify-content:center;white-space:nowrap}
 .seg button[aria-checked=true]{background:var(--card);color:var(--ink);box-shadow:0 1px 4px #0002;font-weight:700}
