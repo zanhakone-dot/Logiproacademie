@@ -118,15 +118,16 @@ const SUJETS = { paiement: 'Paiement ou premium', cours: 'Accès à une formatio
 let msgAll = false;
 async function showMessages() {
   const box = document.getElementById('messages'); if (!box) return;
-  const q = sb.from('support_messages').select('id,nom,email,sujet,message,cree_le,reponse,repondu_le,traite_le').order('id', { ascending: false }).limit(200);
+  const q = sb.from('support_messages').select('*').order('id', { ascending: false }).limit(200);
   const { data, error } = await (msgAll ? q : q.is('traite_le', null));
   const quand = d => new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
   box.innerHTML = `<h2>Messages des élèves</h2>
     ${error ? `<p class="note">${/PGRST20|42P01/.test(error.code || '') ? 'Pour recevoir les messages, exécutez « 12_support.sql » dans Supabase.' : 'Erreur : ' + esc(error.message)}</p>` : `
-    <p class="note">Votre réponse s’affiche sur le site, dans « Contacter le support » de l’élève. Aucun e-mail n’est envoyé, ni à vous ni à l’élève.</p>
+    <p class="note">Votre réponse s’affiche sur le site, dans « Contacter le support » de l’élève. Aucun e-mail n’est envoyé, ni à vous ni à l’élève. Quand l’assistant IA est allumé, les messages auxquels il a répondu sont rangés dans les messages traités : vous pouvez y relire ses réponses et compléter.</p>
     <p><button type="button" class="btn ghost" id="msgT">${msgAll ? 'Voir seulement les messages à traiter' : 'Voir aussi les messages traités'}</button></p>
-    ${data.length ? `<ul class="supl mq">${data.map(m => `<li data-i="${m.id}"><p class="suph"><span><b>${esc(m.nom || 'Sans nom')}</b> · <a href="mailto:${esc(m.email)}">${esc(m.email)}</a></span><span class="note">${quand(m.cree_le)} · ${m.reponse ? 'répondu' : m.traite_le ? 'traité' : 'à traiter'}</span></p>
+    ${data.length ? `<ul class="supl mq">${data.map(m => `<li data-i="${m.id}"><p class="suph"><span><b>${esc(m.nom || 'Sans nom')}</b> · <a href="mailto:${esc(m.email)}">${esc(m.email)}</a></span><span class="note">${quand(m.cree_le)} · ${m.reponse ? 'répondu' : !m.traite_le ? 'à traiter' : m.ia_reponse ? 'répondu par l’IA' : 'traité'}</span></p>
       <p><b>${esc(SUJETS[m.sujet] || m.sujet)}</b></p><p class="supt" dir="auto">${esc(m.message)}</p>
+      ${m.ia_reponse ? `<div class="msg ia"><b>Réponse de l’assistant IA</b>${m.transmis_le && !m.reponse ? ' <span class="note">L’élève demande votre réponse.</span>' : ''}<p class="supt" dir="auto">${esc(m.ia_reponse)}</p></div>` : m.ia_note && !m.reponse ? `<p class="note">Assistant IA : ${esc(m.ia_note)}</p>` : ''}
       ${m.reponse ? `<div class="msg"><b>Votre réponse</b> <span class="note">${quand(m.repondu_le)}</span><p class="supt" dir="auto">${esc(m.reponse)}</p></div>` : `<textarea rows="3" maxlength="3000" aria-label="Réponse à ${esc(m.nom || m.email)}" placeholder="Votre réponse…"></textarea>
       <button type="button" class="btn red" data-a="r">Répondre</button>${m.traite_le ? '' : ' <button type="button" class="btn ghost" data-a="t">Classer sans répondre</button>'}`}</li>`).join('')}</ul>` : `<p>${msgAll ? 'Aucun message reçu.' : 'Aucun message à traiter.'}</p>`}`}`;
   document.getElementById('msgT')?.addEventListener('click', () => { msgAll = !msgAll; showMessages(); });

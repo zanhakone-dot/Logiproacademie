@@ -441,4 +441,6 @@ dialog.share::backdrop{background:#000a}
 .supl li{padding:14px 0;border-top:1px solid var(--line)}.supl li:first-child{border-top:0}
 .supl p{margin:0}.suph{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}
 .supt{white-space:pre-wrap;overflow-wrap:anywhere}.supl p.supt{margin:6px 0 0}.supl .msg{margin-top:10px}
+.supl .msg.ia{border-left-color:var(--red)}[dir=rtl] .supl .msg{border-left:0;border-right:4px solid var(--ok)}[dir=rtl] .supl .msg.ia{border-right-color:var(--red)}
+.supl .msg .btn{min-height:40px;padding:6px 14px;margin-top:10px}
 .foot a{color:#fff}

@@ -698,8 +698,9 @@ async function supCheck() {
   if (!sb || !user) { supN = 0; return; }
   const uid = user.id;
   try {
-    const q = sb.from('support_messages').select('id', { count: 'exact', head: true });
-    const { count, error } = await (isAdmin ? q.is('traite_le', null) : q.eq('user_id', uid).gt('repondu_le', store.get(supKey('vu'), '1970-01-01')));
+    const q = () => sb.from('support_messages').select('id', { count: 'exact', head: true }), vu = store.get(supKey('vu'), '1970-01-01');
+    let { count, error } = await (isAdmin ? q().is('traite_le', null) : q().eq('user_id', uid).or(`repondu_le.gt."${vu}",ia_le.gt."${vu}"`));
+    if (error && !isAdmin) ({ count, error } = await q().eq('user_id', uid).gt('repondu_le', vu)); // 13_support_ia.sql pas encore exécuté
     if (error || user?.id !== uid) return;
     supN = count || 0;
   } catch (e) { return; }
@@ -707,6 +708,15 @@ async function supCheck() {
   document.querySelectorAll('[data-sup]').forEach(a => { a.outerHTML = supBtn(); });
   if (supN && !isAdmin && location.hash !== '#support') toast(L('sup_new'));
 }
+// Assistant IA (fonction Supabase « support-ia ») : allumé seulement si elle est déployée avec une clé
+let iaOn = null;
+async function supIa() {
+  if (iaOn !== null) return iaOn;
+  try { const r = await fetch(CFG.url + '/functions/v1/support-ia', { headers: { apikey: CFG.key } }); iaOn = r.ok && (await r.json()).actif === true; } catch (e) { return false; }
+  return iaOn;
+}
+let supMaj = null;
+const iaWait = new Set(); // messages que l'IA est en train de lire
 async function viewSupport() {
   document.title = L('sup_h') + ' — Logipro Académie';
   const d = store.get(supKey('texte'), {}); // brouillon gardé sur l'appareil jusqu'à l'envoi
@@ -717,6 +727,7 @@ async function viewSupport() {
     <div class="card"><form id="supF" novalidate>
       <label for="supS">${L('sup_subj')}</label><select id="supS"><option value="">${L('sup_pick')}</option>${SUJETS.map(k => `<option value="${k}" ${d.s === k ? 'selected' : ''}>${L('sup_s')[k]}</option>`).join('')}</select>
       <label for="supM">${L('sup_msg')}</label><textarea id="supM" rows="6" maxlength="3000" placeholder="${L('sup_ph')}">${esc(d.m || '')}</textarea>
+      <p class="note" id="supI" hidden>${L('sup_ia_note')}</p>
       <p class="err" id="supE" role="alert"></p>
       <button class="btn red" type="submit">${L('sup_send')}</button></form></div>
     <div class="card" id="supC" hidden><h2>${L('sup_mine')}</h2><ul class="supl" id="supL"></ul></div>
@@ -730,26 +741,42 @@ async function viewSupport() {
     if (!s.value) { err.textContent = L('sup_e_subj'); s.focus(); return; }
     if (!m.value.trim()) { err.textContent = L('sup_e_msg'); m.focus(); return; }
     const btn = f.querySelector('button'); btn.disabled = true;
-    let error;
-    try { ({ error } = await sb.rpc('support_envoyer', { s: s.value, m: m.value.trim() })); } catch (x) { error = x; }
+    let error, id;
+    try { ({ data: id, error } = await sb.rpc('support_envoyer', { s: s.value, m: m.value.trim() })); } catch (x) { error = x; }
     btn.disabled = false;
     if (error) { console.warn('support', error); err.textContent = L(/support_limite/.test(error.message) ? 'sup_e_max' : missing(error) ? 'sup_soon' : 'sup_e'); return; }
     f.reset(); s.value = ''; m.value = ''; store.set(supKey('texte'), {});
-    toast(L('sup_sent')); list();
+    toast(L('sup_sent'));
+    if (!id || !(await supIa())) { list(); return; }
+    iaWait.add(id); list();
+    let ok = false;
+    try { const { data } = await sb.functions.invoke('support-ia', { body: { id } }); ok = data?.repondu === true; } catch (x) { console.warn('support-ia', x); }
+    iaWait.delete(id);
+    if (ok) toast(L('sup_ia_ok'));
+    if (location.hash === '#support') supMaj(); else if (ok) supCheck();
   });
+  supIa().then(on => { const n = document.getElementById('supI'); if (n) n.hidden = !on; });
   const list = async () => {
-    const { data, error } = await sb.from('support_messages').select('id,sujet,message,cree_le,reponse,repondu_le,traite_le').eq('user_id', user.id).order('id', { ascending: false }).limit(50);
+    const { data, error } = await sb.from('support_messages').select('*').eq('user_id', user.id).order('id', { ascending: false }).limit(50);
     const ul = document.getElementById('supL'); if (!ul) return;
     if (error && missing(error)) { err.textContent = L('sup_soon'); return; }
     document.getElementById('supC').hidden = !error && !data.length;
     if (error) { ul.innerHTML = `<li class="note">${L('sup_load')}</li>`; return; }
     const day = x => new Date(x).toLocaleDateString(lang === 'ar' ? 'ar' : lang === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium' });
-    ul.innerHTML = data.map(x => `<li><p class="suph"><b>${L('sup_s')[x.sujet] || esc(x.sujet)}</b><span class="note">${day(x.cree_le)} · ${L(x.reponse ? 'sup_answered' : x.traite_le ? 'sup_done' : 'sup_wait')}</span></p>
-      <p class="supt" dir="auto">${esc(x.message)}</p>${x.reponse ? `<div class="msg"><b>${L('sup_reply')}</b> <span class="note">${day(x.repondu_le)}</span><p class="supt" dir="auto">${esc(x.reponse)}</p></div>` : ''}</li>`).join('');
-    const vu = data.map(x => x.repondu_le).filter(Boolean).sort().pop();
+    ul.innerHTML = data.map(x => `<li><p class="suph"><b>${L('sup_s')[x.sujet] || esc(x.sujet)}</b><span class="note">${day(x.cree_le)} · ${L(x.reponse ? 'sup_answered' : !x.traite_le ? 'sup_wait' : x.ia_reponse ? 'sup_ia_st' : 'sup_done')}</span></p>
+      <p class="supt" dir="auto">${esc(x.message)}</p>${iaWait.has(x.id) ? `<p class="note" role="status">${L('sup_ia_wait')}</p>` : ''}
+      ${x.ia_reponse ? `<div class="msg ia"><b>${L('sup_ia_reply')}</b> <span class="note">${L('sup_ia_warn')}</span><p class="supt" dir="auto">${esc(x.ia_reponse)}</p>${x.reponse || x.transmis_le ? '' : `<button type="button" class="btn ghost" data-tr="${x.id}">${L('sup_ia_more')}</button>`}</div>` : ''}${x.reponse ? `<div class="msg"><b>${L('sup_reply')}</b> <span class="note">${day(x.repondu_le)}</span><p class="supt" dir="auto">${esc(x.reponse)}</p></div>` : ''}</li>`).join('');
+    const vu = data.flatMap(x => [x.repondu_le, x.ia_le]).filter(Boolean).sort().pop();
     if (vu) store.set(supKey('vu'), vu);
     if (!isAdmin && supN) { supN = 0; renderUser(); }
+    ul.querySelectorAll('[data-tr]').forEach(b => { b.onclick = async () => {
+      b.disabled = true;
+      const { error: e } = await sb.rpc('support_transmettre', { i: +b.dataset.tr });
+      if (e) { console.warn('support_transmettre', e); b.disabled = false; toast(L('sup_load')); return; }
+      toast(L('sup_ia_sent')); list();
+    }; });
   };
+  supMaj = list; // la réponse de l'IA met à jour la page ouverte, même si l'élève en est sorti puis revenu
   await list();
 }
 
