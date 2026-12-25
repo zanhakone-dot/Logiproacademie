@@ -9,7 +9,6 @@ window.LEGAL = (() => {
     rccm: ['', 'numéro RCCM, si inscription'],
     fiscal: ['', 'numéro de compte contribuable'],
     adresse: ['', 'adresse complète'],
-    tel: ['', 'téléphone'],
     email: ['logiproacademie@gmail.com', 'adresse e-mail de contact professionnelle'],
     region: ['', 'région du projet Supabase'],
     artci: ['', 'numéro de déclaration ou d’autorisation ARTCI'],
@@ -32,7 +31,6 @@ window.LEGAL = (() => {
     <li>Registre du commerce : ${i('rccm')}</li>
     <li>Identification fiscale : ${i('fiscal')}</li>
     <li>Adresse : ${i('adresse')}</li>
-    <li>Téléphone : ${i('tel')}</li>
     <li>E-mail : ${mail()}</li></ul>`;
 
   const PAGES = {
@@ -119,7 +117,7 @@ window.LEGAL = (() => {
 
     remboursement: ['Politique de remboursement', () => `
       <h2>1. Achats concernés</h2>
-      <p>Cette politique concerne les formations et les offres premium de Logipro Académie achetées en ligne. Le vendeur est ${i('vendeur')}, ${i('adresse')}, téléphone ${i('tel')}. Chariow fournit la page de vente ; la demande de remboursement s’adresse à nous.</p>
+      <p>Cette politique concerne les formations et les offres premium de Logipro Académie achetées en ligne. Le vendeur est ${i('vendeur')}, ${i('adresse')}, e-mail ${mail()}. Chariow fournit la page de vente ; la demande de remboursement s’adresse à nous.</p>
       <h2>2. Délai pour changer d’avis</h2>
       <p>Pour un achat à distance, la loi ivoirienne n° 2016-412 du 15 juin 2016 relative à la consommation prévoit un délai de <b>dix jours ouvrables</b>. Il commence le jour où l’accès est ouvert sur votre compte. Vous n’avez pas à donner de raison.</p>
       <h2>3. Si vous avez déjà utilisé la formation</h2>
