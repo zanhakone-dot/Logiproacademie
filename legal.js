@@ -5,10 +5,9 @@ window.LEGAL = (() => {
   const INFO = {
     editeur: ['LogiPro Academie', 'nom et prénoms, ou raison sociale'],
     email: ['logiproacademie@gmail.com', 'adresse e-mail de contact professionnelle'],
-    region: ['', 'région du projet Supabase'],
-    inactif: ['', 'durée, par exemple 3 ans'],
-    support: ['', 'durée, par exemple 2 ans'],
-    preavis: ['', 'durée du préavis, par exemple 3 mois'],
+    inactif: ['3 ans', 'durée, par exemple 3 ans'],
+    support: ['2 ans', 'durée, par exemple 2 ans'],
+    preavis: ['3 mois', 'durée du préavis, par exemple 3 mois'],
     traitement: ['14 jours', 'délai, par exemple 14 jours'],
     reponse: ['3 jours ouvrables', 'délai, par exemple 3 jours ouvrables']
   };
@@ -81,7 +80,7 @@ window.LEGAL = (() => {
       <h2>4. Qui reçoit vos données</h2>
       <ul>
         <li><b>L’administrateur</b> de Logipro Académie.</li>
-        <li><b>Supabase</b> : comptes, cours et base de données, région ${i('region')}.</li>
+        <li><b>Supabase</b> : comptes, cours et base de données.</li>
         <li><b>Chariow</b> et ses prestataires de paiement : paiement des accès, selon leurs propres règles.</li>
         <li><b>Anthropic</b> : assistant automatique du support.</li>
         <li><b>GitHub</b> : hébergement des pages du site.</li>
