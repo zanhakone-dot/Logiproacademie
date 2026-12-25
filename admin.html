@@ -71,6 +71,22 @@ function bindAccess(list, payantes, achats) {
   }));
 }
 
+// Ce qu'est devenu un paiement reçu, en clair
+function payState(v, offres, prem, list) {
+  const compte = v.email && list.some(p => (p.email || '').toLowerCase() === v.email.toLowerCase());
+  const sans = 'aucun compte avec cet e-mail : ajoutez les jours à la main au bon compte';
+  const o = offres.find(x => x.code === v.cours), brut = JSON.stringify(v.donnees || {}).toLowerCase();
+  const voulu = offres.find(x => { const id = /prd_[a-z0-9]+/i.exec(x.lien || '')?.[0]; return (id && brut.includes(id.toLowerCase())) || brut.includes(`premium ${x.jours} jours`); });
+  if (!v.email) return 'e-mail introuvable dans le paiement';
+  if (o) {
+    const a = prem.find(x => x.reference === v.reference);
+    return a?.applique_le ? `premium ${o.jours} jours ouvert` : a ? sans : 'reçu, mais jours non ajoutés';
+  }
+  if (voulu) return `payé pour ${voulu.jours} jours, mais premium non ouvert : la fonction chariow-pulse n’est pas à jour. Redéployez-la, puis cliquez sur +${voulu.jours} j pour ce compte`;
+  if (!v.cours) return 'produit non reconnu';
+  return (compte ? 'accès ouvert : ' : sans + ' : ') + v.cours.split(',').map(c => NOMS[c] || c).join(', ');
+}
+
 // Premium à durée limitée : date de fin et boutons de l'administrateur
 function premCell(fin) {
   const f = fin && new Date(fin), on = f > new Date();
@@ -107,6 +123,9 @@ async function show() {
   const payantes = complet && [...complet, ...(docs || []).map(d => ({ ...d, docs: true }))];
   const { data: abos } = await sb.from('abonnements').select('user_id,fin');
   const { data: offres } = await sb.from('offres_premium').select('code,jours,prix,lien').order('jours');
+  const [{ data: ventes, error: ev }, { data: prem }] = await Promise.all([
+    sb.from('chariow_ventes').select('id,recu_le,email,cours,reference,donnees').order('id', { ascending: false }).limit(15),
+    sb.from('abonnements_ventes').select('reference,applique_le')]);
   const { data: achats } = await sb.from('achats').select('user_id,cours,paye_le,source');
   const done = {}; (prog || []).forEach(r => { done[r.user_id] = (done[r.user_id] || 0) + (r.lecons || []).length; });
   const list = prof || [];
@@ -125,6 +144,10 @@ async function show() {
     <p>Collez ici le lien de chaque produit Chariow. Le bouton « Passer en premium » du site l’utilise aussitôt.</p>
     <form id="off">${offres.map(o => `<p><label><b>${o.jours} jours · ${Number(o.prix).toLocaleString('fr-FR')} FCFA</b><br><input name="${esc(o.code)}" type="url" pattern="https://.*prd_.*" placeholder="https://…mychariow.com/prd_…" value="${esc(o.lien)}" style="width:min(100%,520px);font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:6px"></label></p>`).join('')}
     <button class="btn red">Enregistrer les liens</button> <span id="offMsg" role="status"></span></form></section>` : ''}
+  ${offres ? `<section><h2>Derniers paiements reçus de Chariow</h2>
+    <p class="note">Un paiement absent de cette liste n’est jamais arrivé au site : vérifiez les livraisons du pulse dans Chariow.</p>
+    ${ev ? `<p class="err">${esc(ev.message)}</p>` : !ventes?.length ? '<p>Aucun paiement reçu.</p>' : `<div class="tw"><table><thead><tr><th>Reçu le</th><th>E-mail du paiement</th><th>Produit</th><th>État</th></tr></thead><tbody>
+    ${ventes.map(v => `<tr><td>${new Date(v.recu_le).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}</td><td>${esc(v.email || '—')}</td><td>${esc(v.donnees?.product?.name || v.donnees?.sale?.product?.name || '—')}</td><td>${esc(payState(v, offres, prem || [], list))}</td></tr>`).join('')}</tbody></table></div>`}</section>` : ''}
   <section><h2>Déposer ou mettre à jour les cours</h2>
     <p>Décompressez <b>Contenu_cours_prive.zip</b> sur votre ordinateur, puis choisissez le dossier <b>contenu</b> qu’il contient. Les cours ne sont visibles que par les personnes connectées.</p>
     <p><label class="btn red" for="dir">Choisir le dossier « contenu »</label><input id="dir" type="file" webkitdirectory multiple hidden></p>
