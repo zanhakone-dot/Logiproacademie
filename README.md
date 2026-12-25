@@ -1,6 +1,6 @@
 # Logipro Académie
 
-Site en ligne : https://zanhakone-dot.github.io/Logiproacademie/
+Site en ligne : https://logipro-academie.com/
 
 Site de cours en ligne (logistique et supply chain), installable sur téléphone.
 Les cours sont réservés aux utilisateurs inscrits : ils sont stockés dans un espace privé Supabase, pas dans ce dépôt.
