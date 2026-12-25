@@ -4,11 +4,11 @@ plugins {
 
 android {
     // Identifiant de l'application : il devient définitif au premier envoi sur Google Play.
-    namespace = 'com.logiproacademie.app'
+    namespace = 'logiproacademie.app'
     compileSdk = 36
 
     defaultConfig {
-        applicationId = 'com.logiproacademie.app'
+        applicationId = 'logiproacademie.app'
         minSdk = 24 // Android 7, minimum de la bibliothèque TWA
         targetSdk = 36 // Android 16, exigé par Google Play depuis le 31 août 2026
         versionCode = 1 // à augmenter de 1 à chaque envoi sur Google Play

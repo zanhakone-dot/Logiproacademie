@@ -2,7 +2,7 @@
 
 Cette application ouvre https://logipro-academie.com en plein écran (Trusted Web Activity). Son contenu est celui du site : quand le site change, l'application change aussi, sans nouvel envoi sur Google Play.
 
-- Identifiant : `com.logiproacademie.app`. **Il devient définitif au premier envoi sur Google Play.**
+- Identifiant : `logiproacademie.app`. **Il devient définitif au premier envoi sur Google Play.**
 - Android 7 au minimum, version cible Android 16 (niveau 36), [exigée par Google Play](https://support.google.com/googleplay/android-developer/answer/11926878?hl=fr).
 - Aucune clé de signature n'est dans ce dossier. Le dépôt est public : n'y mettez jamais de clé ni de mot de passe.
 
