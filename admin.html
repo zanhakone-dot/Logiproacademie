@@ -2,6 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<script>
+// Ancienne adresse (GitHub Pages) : on renvoie vers la nouvelle, en gardant la page demandée
+if (location.hostname === 'zanhakone-dot.github.io') location.replace('https://logipro-academie.com' + location.pathname.replace(/^\/logiproacademie(?=\/|$)/i, '').replace(/^$/, '/') + location.search + location.hash);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Administration — Logipro Académie</title>
 <meta name="robots" content="noindex">

@@ -2,6 +2,10 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<script>
+// Ancienne adresse (GitHub Pages) : on renvoie vers la nouvelle, en gardant la page demandée
+if (location.hostname === 'zanhakone-dot.github.io') location.replace('https://logipro-academie.com' + location.pathname.replace(/^\/logiproacademie(?=\/|$)/i, '').replace(/^$/, '/') + location.search + location.hash);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Logipro Académie — Cours de logistique en ligne</title>
 <meta name="claude:search" content="Plateforme de cours en ligne en logistique et supply chain : six formations (bases de la logistique, distribution, stock et entrepôt, achats en industrie, moyens généraux, flotte automobile) découpées en leçons, modules et exercices corrigés. L'apprenant choisit une formation, lit les leçons sur ordinateur ou téléphone, coche sa progression et télécharge les supports. Rouge, noir et gris chaud, à la manière d'un catalogue de formation ou d'une application d'e-learning installable.">
@@ -15,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100,400;100,600;100,800;112,800&family=Noto+Kufi+Arabic:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="app.css?v=52">
+<link rel="stylesheet" href="app.css?v=53">
 </head>
 <body>
 <div class="langs" role="group" aria-label="Langue / Language / اللغة"><button data-l="fr" lang="fr">Français</button><button data-l="en" lang="en">English</button><button data-l="ar" lang="ar">العربية</button></div>
@@ -46,11 +50,11 @@
 </footer>
 <div id="toast" role="status" aria-live="polite"></div>
 <script src="vendor/supabase-2.119.2.js"></script>
-<script src="config.js?v=52"></script>
-<script src="i18n.js?v=52"></script>
-<script src="certificat.js?v=52"></script>
-<script src="chat.js?v=52"></script>
-<script src="legal.js?v=52"></script>
-<script src="app.js?v=52"></script>
+<script src="config.js?v=53"></script>
+<script src="i18n.js?v=53"></script>
+<script src="certificat.js?v=53"></script>
+<script src="chat.js?v=53"></script>
+<script src="legal.js?v=53"></script>
+<script src="app.js?v=53"></script>
 </body>
 </html>
