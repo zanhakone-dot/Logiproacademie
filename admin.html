@@ -26,6 +26,8 @@ td{padding:8px 10px;border-top:1px solid var(--line)}
 .sw input:focus-visible+i{outline:3px solid var(--red);outline-offset:2px}
 .pm button{font:inherit;font-size:13px;padding:3px 8px;margin-top:4px;border:1px solid var(--line);border-radius:4px;background:none;color:inherit;cursor:pointer}
 .pm{white-space:nowrap}
+.mq textarea{display:block;width:100%;font:inherit;padding:10px 12px;margin:8px 0;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical}
+.mq .btn{min-height:40px;padding:6px 14px}
 .sw small{font-size:13px;color:var(--mute);min-width:4.5em}
 </style>
 </head>
@@ -111,6 +113,35 @@ function bindPremium(offres) {
   });
 }
 
+// Messages envoyés par les élèves depuis « Contacter le support »
+const SUJETS = { paiement: 'Paiement ou premium', cours: 'Accès à une formation', certificat: 'QCM ou certificat', technique: 'Problème technique', autre: 'Autre question' };
+let msgAll = false;
+async function showMessages() {
+  const box = document.getElementById('messages'); if (!box) return;
+  const q = sb.from('support_messages').select('id,nom,email,sujet,message,cree_le,reponse,repondu_le,traite_le').order('id', { ascending: false }).limit(200);
+  const { data, error } = await (msgAll ? q : q.is('traite_le', null));
+  const quand = d => new Date(d).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
+  box.innerHTML = `<h2>Messages des élèves</h2>
+    ${error ? `<p class="note">${/PGRST20|42P01/.test(error.code || '') ? 'Pour recevoir les messages, exécutez « 12_support.sql » dans Supabase.' : 'Erreur : ' + esc(error.message)}</p>` : `
+    <p class="note">Votre réponse s’affiche sur le site, dans « Contacter le support » de l’élève. Aucun e-mail n’est envoyé, ni à vous ni à l’élève.</p>
+    <p><button type="button" class="btn ghost" id="msgT">${msgAll ? 'Voir seulement les messages à traiter' : 'Voir aussi les messages traités'}</button></p>
+    ${data.length ? `<ul class="supl mq">${data.map(m => `<li data-i="${m.id}"><p class="suph"><span><b>${esc(m.nom || 'Sans nom')}</b> · <a href="mailto:${esc(m.email)}">${esc(m.email)}</a></span><span class="note">${quand(m.cree_le)} · ${m.reponse ? 'répondu' : m.traite_le ? 'traité' : 'à traiter'}</span></p>
+      <p><b>${esc(SUJETS[m.sujet] || m.sujet)}</b></p><p class="supt" dir="auto">${esc(m.message)}</p>
+      ${m.reponse ? `<div class="msg"><b>Votre réponse</b> <span class="note">${quand(m.repondu_le)}</span><p class="supt" dir="auto">${esc(m.reponse)}</p></div>` : `<textarea rows="3" maxlength="3000" aria-label="Réponse à ${esc(m.nom || m.email)}" placeholder="Votre réponse…"></textarea>
+      <button type="button" class="btn red" data-a="r">Répondre</button>${m.traite_le ? '' : ' <button type="button" class="btn ghost" data-a="t">Classer sans répondre</button>'}`}</li>`).join('')}</ul>` : `<p>${msgAll ? 'Aucun message reçu.' : 'Aucun message à traiter.'}</p>`}`}`;
+  document.getElementById('msgT')?.addEventListener('click', () => { msgAll = !msgAll; showMessages(); });
+  box.querySelectorAll('[data-a]').forEach(b => b.addEventListener('click', async () => {
+    const li = b.closest('li'), t = li.querySelector('textarea'), r = b.dataset.a === 'r' ? t.value.trim() : null;
+    if (r === '') { t.focus(); return; }
+    if (r === null && t.value.trim() && !confirm('Classer ce message sans envoyer la réponse que vous avez écrite ?')) return;
+    li.querySelectorAll('button').forEach(x => { x.disabled = true; });
+    const { error: e } = await sb.rpc('support_repondre', { i: +li.dataset.i, r });
+    if (e) { alert('Erreur : ' + e.message); li.querySelectorAll('button').forEach(x => { x.disabled = false; }); return; }
+    // On retire seulement ce message, pour garder les réponses commencées ailleurs dans la liste
+    li.innerHTML = `<p class="note">${r ? 'Réponse envoyée' : 'Message classé'} : ${esc(li.querySelector('b').textContent)}</p>`;
+  }));
+}
+
 async function show() {
   try { (await (await fetch('data/catalogue.json', { cache: 'no-cache' })).json()).forEach(c => { NOMS[c.id] = c.short; }); } catch (e) {}
   const { data: { session } } = await sb.auth.getSession();
@@ -131,6 +162,7 @@ async function show() {
   const list = prof || [];
   const week = list.filter(p => Date.now() - new Date(p.cree_le) < 7 * 864e5).length;
   root.innerHTML = `
+  <section id="messages"><h2>Messages des élèves</h2><p class="loading">Chargement…</p></section>
   <section><h2>Inscrits</h2>
     ${list.length <= 1 && !error ? '<p class="note">Si vous ne voyez que votre propre compte alors que d’autres se sont inscrits, vérifiez que vous êtes connecté avec l’e-mail administrateur.</p>' : ''}
     <div class="kpis"><div><b>${list.length}</b>comptes</div><div><b>${week}</b>nouveaux cette semaine</div></div>
@@ -157,6 +189,7 @@ async function show() {
   <p><button class="btn ghost" id="out">Se déconnecter</button></p>`;
   document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); login(); });
   bindAccess(list, payantes || [], achats || []);
+  showMessages();
   if (offres) bindPremium(offres);
   document.getElementById('dir').addEventListener('change', async e => {
     const files = [...e.target.files].filter(f => /(^|\/)(data|fichiers)\//.test(f.webkitRelativePath) && TYPES[f.name.split('.').pop()]);

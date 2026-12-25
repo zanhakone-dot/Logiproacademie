@@ -432,3 +432,13 @@ dialog.share::backdrop{background:#000a}
 .doc.guard::after{content:"";position:absolute;inset:0;background:var(--wm,none);pointer-events:none}
 .doc.guard.flou{filter:blur(14px)}
 @media print{.doc.guard{display:none}}
+/* Support */
+.auth select,.auth textarea{display:block;width:100%;margin-top:6px;font:inherit;font-size:16px;min-height:48px;padding:10px 12px;border-radius:6px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.auth textarea{resize:vertical;line-height:1.5}
+.auth select:focus,.auth textarea:focus{border-color:var(--ink);outline:none}
+.supn{font-style:normal;font-size:13px;font-weight:700;line-height:20px;min-width:20px;padding:0 6px;border-radius:999px;background:#c81e1e;color:#fff;text-align:center;box-shadow:0 0 0 2px #fff}
+.supl{list-style:none;margin:0;padding:0}
+.supl li{padding:14px 0;border-top:1px solid var(--line)}.supl li:first-child{border-top:0}
+.supl p{margin:0}.suph{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}
+.supt{white-space:pre-wrap;overflow-wrap:anywhere}.supl p.supt{margin:6px 0 0}.supl .msg{margin-top:10px}
+.foot a{color:#fff}

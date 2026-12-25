@@ -627,8 +627,8 @@ function viewAuth(mode, msg) {
   if (user && !recovering) {
     app.innerHTML = `<section class="auth"><div class="card"><h1>${L('acc_title')}</h1>
       <p>${L('logged_as')} <b>${esc(uname() || user.email)}</b><br><span class="note">${esc(user.email)}</span></p>
-      <p class="acc-act"><a class="btn red" href="#formations">${L('see_courses')}</a><a class="btn ghost" href="#parametres">${L('settings')}</a></p>
-      <button class="btn ghost" id="out">${L('logout')}</button></div></section>`;
+      <p class="acc-act"><a class="btn red" href="#formations">${L('see_courses')}</a><a class="btn ghost" href="#parametres">${L('settings')}</a>${supBtn()}
+      <button class="btn ghost" id="out">${L('logout')}</button></p></div></section>`;
     document.getElementById('out').addEventListener('click', async () => { await sb.auth.signOut(); toast(L('t_logout')); go('accueil'); });
     return;
   }
@@ -688,6 +688,71 @@ function viewAuth(mode, msg) {
     finally { btn.disabled = false; }
   });
 }
+// ---------- support : l'élève écrit à l'administrateur, qui répond dans admin.html ----------
+const SUJETS = ['paiement', 'cours', 'certificat', 'technique', 'autre'];
+let supN = 0; // élève : réponses non lues ; administrateur : messages à traiter
+const supDot = () => supN ? ` <em class="supn">${supN}</em>` : '';
+const supBtn = () => `<a class="btn ghost" data-sup href="${isAdmin ? 'admin.html#messages' : '#support'}">${L(isAdmin ? 'sup_admin' : 'sup_h')}${supDot()}</a>`;
+const supKey = k => 'lsc-sup-' + k + '-' + user.id;
+async function supCheck() {
+  if (!sb || !user) { supN = 0; return; }
+  const uid = user.id;
+  try {
+    const q = sb.from('support_messages').select('id', { count: 'exact', head: true });
+    const { count, error } = await (isAdmin ? q.is('traite_le', null) : q.eq('user_id', uid).gt('repondu_le', store.get(supKey('vu'), '1970-01-01')));
+    if (error || user?.id !== uid) return;
+    supN = count || 0;
+  } catch (e) { return; }
+  renderUser();
+  document.querySelectorAll('[data-sup]').forEach(a => { a.outerHTML = supBtn(); });
+  if (supN && !isAdmin && location.hash !== '#support') toast(L('sup_new'));
+}
+async function viewSupport() {
+  document.title = L('sup_h') + ' — Logipro Académie';
+  const d = store.get(supKey('texte'), {}); // brouillon gardé sur l'appareil jusqu'à l'envoi
+  app.innerHTML = `<section class="auth settings"><div class="sets">
+    <h1>${L('sup_h')}</h1>
+    <p class="note stsub">${L('sup_sub')}</p>
+    ${isAdmin ? `<div class="card"><p class="acc-act" style="margin:0">${supBtn()}</p></div>` : ''}
+    <div class="card"><form id="supF" novalidate>
+      <label for="supS">${L('sup_subj')}</label><select id="supS"><option value="">${L('sup_pick')}</option>${SUJETS.map(k => `<option value="${k}" ${d.s === k ? 'selected' : ''}>${L('sup_s')[k]}</option>`).join('')}</select>
+      <label for="supM">${L('sup_msg')}</label><textarea id="supM" rows="6" maxlength="3000" placeholder="${L('sup_ph')}">${esc(d.m || '')}</textarea>
+      <p class="err" id="supE" role="alert"></p>
+      <button class="btn red" type="submit">${L('sup_send')}</button></form></div>
+    <div class="card" id="supC" hidden><h2>${L('sup_mine')}</h2><ul class="supl" id="supL"></ul></div>
+  </div></section>`;
+  const f = document.getElementById('supF'), s = document.getElementById('supS'), m = document.getElementById('supM'), err = document.getElementById('supE');
+  const draft = () => store.set(supKey('texte'), { s: s.value, m: m.value });
+  s.addEventListener('change', draft); m.addEventListener('input', draft);
+  const missing = e => /PGRST20\d|42P01|42883/.test(e.code || ''); // 12_support.sql pas encore exécuté
+  f.addEventListener('submit', async e => {
+    e.preventDefault(); err.textContent = '';
+    if (!s.value) { err.textContent = L('sup_e_subj'); s.focus(); return; }
+    if (!m.value.trim()) { err.textContent = L('sup_e_msg'); m.focus(); return; }
+    const btn = f.querySelector('button'); btn.disabled = true;
+    let error;
+    try { ({ error } = await sb.rpc('support_envoyer', { s: s.value, m: m.value.trim() })); } catch (x) { error = x; }
+    btn.disabled = false;
+    if (error) { console.warn('support', error); err.textContent = L(/support_limite/.test(error.message) ? 'sup_e_max' : missing(error) ? 'sup_soon' : 'sup_e'); return; }
+    f.reset(); s.value = ''; m.value = ''; store.set(supKey('texte'), {});
+    toast(L('sup_sent')); list();
+  });
+  const list = async () => {
+    const { data, error } = await sb.from('support_messages').select('id,sujet,message,cree_le,reponse,repondu_le,traite_le').eq('user_id', user.id).order('id', { ascending: false }).limit(50);
+    const ul = document.getElementById('supL'); if (!ul) return;
+    if (error && missing(error)) { err.textContent = L('sup_soon'); return; }
+    document.getElementById('supC').hidden = !error && !data.length;
+    if (error) { ul.innerHTML = `<li class="note">${L('sup_load')}</li>`; return; }
+    const day = x => new Date(x).toLocaleDateString(lang === 'ar' ? 'ar' : lang === 'en' ? 'en-GB' : 'fr-FR', { dateStyle: 'medium' });
+    ul.innerHTML = data.map(x => `<li><p class="suph"><b>${L('sup_s')[x.sujet] || esc(x.sujet)}</b><span class="note">${day(x.cree_le)} · ${L(x.reponse ? 'sup_answered' : x.traite_le ? 'sup_done' : 'sup_wait')}</span></p>
+      <p class="supt" dir="auto">${esc(x.message)}</p>${x.reponse ? `<div class="msg"><b>${L('sup_reply')}</b> <span class="note">${day(x.repondu_le)}</span><p class="supt" dir="auto">${esc(x.reponse)}</p></div>` : ''}</li>`).join('');
+    const vu = data.map(x => x.repondu_le).filter(Boolean).sort().pop();
+    if (vu) store.set(supKey('vu'), vu);
+    if (!isAdmin && supN) { supN = 0; renderUser(); }
+  };
+  await list();
+}
+
 // ---------- paramètres ----------
 async function viewSettings() {
   document.title = L('settings') + ' — Logipro Académie';
@@ -735,6 +800,7 @@ async function viewSettings() {
       <input type="search" id="admQ" class="admq" placeholder="${L('ad_search')}" aria-label="${L('ad_search')}" autocomplete="off">
       <p class="note" id="admTot"></p><ul class="adml" id="admL"><li class="note">${L('loading')}</li></ul>
       <p><a href="admin.html">${L('ad_full')} →</a></p></div>` : ''}
+    <div class="card"><h2>${L(isAdmin ? 'sup_admin' : 'sup_h')}</h2>${isAdmin ? '' : `<p class="note">${L('sup_sub')}</p>`}<p class="acc-act">${supBtn()}</p></div>
     <div class="card"><h2>${L('st_session')}</h2><p class="note">${L('logged_as')} <b>${esc(user.email)}</b></p><button type="button" class="btn ghost" id="out">${L('logout')}</button></div>` : ''}
   </div></section>`;
   const ps = document.getElementById('premSet'); if (ps) ps.onclick = () => openBuy(prem.find(c => c.id === store.get('lsc-last', null)?.c) || prem[0], fin);
@@ -861,13 +927,13 @@ function frErr(x) {
 async function afterLogin() {
   if (await checkStatus()) { go('connexion'); return; }
   blockedMsg = '';
-  await pullProgress();
+  await pullProgress(); supCheck();
   const want = store.get('lsc-want', null); store.set('lsc-want', null);
   go(want || 'formations');
 }
 function renderUser() {
   const a = document.getElementById('acct'); if (!a) return;
-  a.innerHTML = user ? `<a class="btn pill or" href="#compte">${esc((uname() || L('my_account')).split(' ')[0])}</a>`
+  a.innerHTML = user ? `<a class="btn pill or" href="#compte">${esc((uname() || L('my_account')).split(' ')[0])}${supDot()}</a>`
     : `<a class="btn pill wh" href="#connexion">${L('login')}</a><a class="btn pill or" href="#compte">${L('signup')}</a>`;
 }
 
@@ -883,6 +949,7 @@ async function route() {
     const prot = qc || (m && catalogue.some(c => c.id === m[1])) || catalogue.some(c => c.id === h);
     if ((h === 'en-cours' || h === 'terminees') && !user) { store.set('lsc-want', h); viewAuth('connexion'); window.scrollTo(0, 0); return; }
     if (h === 'parametres') { await viewSettings(); window.scrollTo(0, 0); return; }
+    if (h === 'support') { if (user) await viewSupport(); else { store.set('lsc-want', h); viewAuth('connexion'); } window.scrollTo(0, 0); return; }
     if (h === 'connexion' && !user) { viewAuth('connexion'); window.scrollTo(0, 0); return; }
     if (h === 'compte' || h === 'connexion' || recovering) { viewAuth(); window.scrollTo(0, 0); return; }
     if ((h === 'en-cours' || h === 'terminees') && user) { viewList(h); window.scrollTo(0, 0); return; }
@@ -955,7 +1022,7 @@ addEventListener('hashchange', route);
     const { data } = await sb.auth.getSession();
     user = data.session?.user || null;
     sb.auth.onAuthStateChange((ev, sess) => {
-      const was = user; user = sess?.user || null; renderUser();
+      const was = user; user = sess?.user || null; if (!user) supN = 0; renderUser();
       for (const k in ACCESS) delete ACCESS[k];
       if (ev === 'PASSWORD_RECOVERY') { recovering = true; viewAuth(); }
       else if (!!was !== !!user && ev === 'SIGNED_OUT') route();
@@ -972,7 +1039,7 @@ addEventListener('hashchange', route);
   const pend = store.get('lsc-pay', null);
   if (/[?&]token=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
   if (pend && Date.now() - pend.t < 30 * 60e3 && (!location.hash || location.hash === '#' || location.hash === '#accueil')) { payTick(); location.hash = pend.c; return; }
-  route(); payTick();
+  route(); payTick(); supCheck();
 })();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {
