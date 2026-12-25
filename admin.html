@@ -67,7 +67,7 @@ function bindAccess(list, payantes, achats) {
     cb.disabled = false;
     if (error) { alert('Erreur : ' + error.message); cb.checked = !cb.checked; return; }
     if (cb.checked) { achats.push({ user_id: u, cours: c, source: 'manuel' }); lab.textContent = 'manuel'; }
-    else { achats.splice(achats.indexOf(x), 1); lab.textContent = 'bloqué'; }
+    else { achats.splice(achats.indexOf(x), 1); lab.textContent = 'non'; }
   }));
 }
 
@@ -134,10 +134,10 @@ async function show() {
   <section><h2>Inscrits</h2>
     ${list.length <= 1 && !error ? '<p class="note">Si vous ne voyez que votre propre compte alors que d’autres se sont inscrits, vérifiez que vous êtes connecté avec l’e-mail administrateur.</p>' : ''}
     <div class="kpis"><div><b>${list.length}</b>comptes</div><div><b>${week}</b>nouveaux cette semaine</div></div>
-    ${payantes ? (payantes.length ? `<p class="note">Formations payantes : cochez la case pour <b>donner l’accès</b> à un inscrit sans paiement, décochez-la pour <b>le bloquer</b>. « payé » = accès obtenu par paiement, « manuel » = accès donné par vous. Les colonnes « Sans limite » ouvrent les documents, le QCM et le certificat d’une formation sans date de fin.</p>` : '') : '<p class="note">Pour gérer l’accès aux formations payantes, exécutez d’abord « 2_formations_payantes.sql » dans Supabase.</p>'}
+    ${payantes ? (payantes.length ? `<p class="note">Un <b>premium en cours ouvre tout</b> jusqu’à sa date de fin, « La gestion de projet » comprise. Les cases, elles, donnent un accès <b>sans limite de durée</b> à une seule formation : cochez pour le donner sans paiement, décochez pour le retirer. « payé » = accès obtenu par paiement, « manuel » = accès donné par vous, « non » = ouvert seulement pendant un premium.</p>` : '') : '<p class="note">Pour gérer l’accès aux formations payantes, exécutez d’abord « 2_formations_payantes.sql » dans Supabase.</p>'}
     <p><input id="q" type="search" placeholder="Rechercher un nom ou un e-mail…" style="width:min(100%,380px);font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:6px"></p>
     <div class="tw"><table><thead><tr><th>Nom</th><th>E-mail</th><th>Inscrit le</th><th>Leçons terminées</th>${offres ? '<th>Premium</th>' : ''}${(payantes || []).map(p => `<th>${p.docs ? 'Sans limite : ' : ''}${esc(NOMS[p.cours] || p.cours)}</th>`).join('')}</tr></thead><tbody>
-    ${list.map(p => `<tr data-s="${esc(((p.nom || '') + ' ' + (p.email || '')).toLowerCase())}"><td>${esc(p.nom)}</td><td>${esc(p.email)}</td><td>${new Date(p.cree_le).toLocaleDateString('fr-FR')}</td><td>${done[p.id] || 0}</td>${offres ? `<td class="pm" data-u="${p.id}">${premCell((abos || []).find(a => a.user_id === p.id)?.fin)}</td>` : ''}${(payantes || []).map(c => { const x = (achats || []).find(y => y.user_id === p.id && y.cours === c.cours); return `<td><label class="sw"><input type="checkbox" data-u="${p.id}" data-c="${esc(c.cours)}" ${x ? 'checked' : ''}><i></i><small>${x ? (['manuel', 'ancien'].includes(x.source) ? x.source : 'payé') : 'bloqué'}</small></label></td>`; }).join('')}</tr>`).join('')}
+    ${list.map(p => `<tr data-s="${esc(((p.nom || '') + ' ' + (p.email || '')).toLowerCase())}"><td>${esc(p.nom)}</td><td>${esc(p.email)}</td><td>${new Date(p.cree_le).toLocaleDateString('fr-FR')}</td><td>${done[p.id] || 0}</td>${offres ? `<td class="pm" data-u="${p.id}">${premCell((abos || []).find(a => a.user_id === p.id)?.fin)}</td>` : ''}${(payantes || []).map(c => { const x = (achats || []).find(y => y.user_id === p.id && y.cours === c.cours); return `<td><label class="sw"><input type="checkbox" data-u="${p.id}" data-c="${esc(c.cours)}" ${x ? 'checked' : ''}><i></i><small>${x ? (['manuel', 'ancien'].includes(x.source) ? x.source : 'payé') : 'non'}</small></label></td>`; }).join('')}</tr>`).join('')}
     </tbody></table></div>
   </section>
   ${offres ? `<section><h2>Offres premium</h2>

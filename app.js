@@ -251,12 +251,13 @@ async function loadPrices() {
 async function hasAccess(c) {
   if (!c || !c.paid) return true;
   if (!user || !sb) return false;
-  if (ACCESS[c.id] !== undefined) return ACCESS[c.id];
-  try { const { data, error } = await sb.rpc('a_acces', { c: c.id }); if (error) throw error; ACCESS[c.id] = data === true; }
-  catch (e) { return false; }
-  return ACCESS[c.id];
+  const m = ACCESS[c.id];
+  if (m && Date.now() - m.t < 60e3) return m.v; // revérifié chaque minute : le premium ouvre aussi ces formations, jusqu'à son échéance
+  try { const { data, error } = await sb.rpc('a_acces', { c: c.id }); if (error) throw error; ACCESS[c.id] = { v: data === true, t: Date.now() }; }
+  catch (e) { return !!m?.v; } // coupure de réseau : on garde la dernière réponse
+  return ACCESS[c.id].v;
 }
-// Premium à durée limitée : documents, QCM et certificat. Les leçons restent gratuites.
+// Premium à durée limitée : documents, QCM et certificat, et accès complet aux formations payantes (« La gestion de projet »).
 // Le blocage réel est fait par Supabase (a_documents, qcm_sujet, qcm_corriger).
 const DOCS = {};
 let OFFRES = [{ code: 'premium20', jours: 20, prix: 2000 }, { code: 'premium60', jours: 60, prix: 4000 }];
@@ -281,6 +282,7 @@ function priceTxt(c) {
   return p && p.prix ? `${Number(p.prix).toLocaleString(lang === 'en' ? 'en-US' : 'fr-FR')} ${esc(p.devise || 'FCFA')}` : L('paid');
 }
 function viewBuy(meta) {
+  const prem = OFFRES.some(o => o.lien);
   document.title = cs(meta, 'short') + ' — Logipro Académie';
   app.innerHTML = `
   <section class="chead"><div class="in">
@@ -290,8 +292,10 @@ function viewBuy(meta) {
       <h1>${esc(cs(meta, 'title'))}</h1>
       <p class="l">${esc(cs(meta, 'subtitle'))}</p>
       <div class="meta"><span>${L('lessons', { n: meta.lessons })}</span><span>${L('reading', { d: dur(meta.min) })}</span><span>${esc(cs(meta, 'level'))}</span></div>
-      <div class="buy"><b>${priceTxt(meta)}</b><button type="button" class="btn red" id="buyBtn">${L('buy')}</button></div>
+      <div class="buy"><b>${priceTxt(meta)}</b><button type="button" class="btn red" id="buyBtn">${L('buy')}</button>${prem ? `<button type="button" class="btn ghost" id="premBtn">${L('prem_go')}</button>` : ''}</div>
       <p class="note">${L('buy_note')}</p>
+      ${prem ? `<p class="note">${L('prem_incl')}</p>` : ''}
+      ${user && store.get('lsc-cert', []).includes(user.id + meta.id) ? `<p><a href="#${meta.id}-qcm">${L('q_cert')} →</a></p>` : ''}
     </div>
     <ol class="flow">${cs(meta, 'chain').map(x => `<li>${esc(x)}</li>`).join('')}</ol>
   </div></section>
@@ -300,6 +304,7 @@ function viewBuy(meta) {
     <aside class="side"><h3>${L('program')}</h3><ul>${cs(meta, 'items').map(x => `<li>${esc(x)}</li>`).join('')}</ul></aside>
   </div>`;
   document.getElementById('buyBtn').onclick = () => openBuy(meta);
+  if (prem) document.getElementById('premBtn').onclick = () => openBuy(meta, null, true);
   resumePay(meta);
 }
 function resumePay(meta) {
@@ -307,10 +312,10 @@ function resumePay(meta) {
   if (pend && pend.c === meta.id && user) startPayWait(meta);
 }
 // Fenêtre d'achat : une formation payante, ou une offre premium.
-function openBuy(meta, renew = null) { // renew = date de fin actuelle, pour une prolongation
+// renew = date de fin actuelle, pour une prolongation ; docs = offre premium plutôt que la formation seule.
+function openBuy(meta, renew = null, docs = !!meta.docs_paid) {
   if (!user) { store.set('lsc-want', meta.id); go('compte'); return; }
-  if (!(meta.docs_paid ? OFFRES.some(o => o.lien) : meta.buy_url)) { toast(L('pay_soon')); return; }
-  const docs = !!meta.docs_paid;
+  if (!(docs ? OFFRES.some(o => o.lien) : meta.buy_url)) { toast(L('pay_soon')); return; }
   let d = document.getElementById('buyDlg');
   if (!d) { d = document.createElement('dialog'); d.id = 'buyDlg'; d.className = 'share'; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); }
   const link = (url, cls, txt) => `<a class="btn ${cls} buygo" href="${esc(url)}" target="_blank" rel="noopener">${txt}</a>`;
@@ -324,7 +329,7 @@ function openBuy(meta, renew = null) { // renew = date de fin actuelle, pour une
   d.querySelector('.sh-x').onclick = () => d.close();
   d.querySelectorAll('.buygo').forEach(a => { a.onclick = () => {
     d.close();
-    store.set('lsc-pay', { c: meta.id, t: Date.now(), ...(renew ? { fin: +renew } : {}) });
+    store.set('lsc-pay', { c: meta.id, prem: docs, t: Date.now(), ...(renew ? { fin: +renew } : {}) });
     if (renew || location.hash === '#' + meta.id) startPayWait(meta); else go(meta.id);
   }; });
   d.showModal();
@@ -335,12 +340,13 @@ function openBuy(meta, renew = null) { // renew = date de fin actuelle, pour une
 // revient sur l'onglet ou l'appli. Le premium s'affiche alors sans actualiser ni se reconnecter.
 const PAY_MAX = 2 * 3600e3;
 let payTimer = null, payBusy = false, seenAt = 0;
+const payPrem = (p, meta) => p.prem ?? !!meta.docs_paid; // paiement d'une offre premium, ou d'une formation seule
 const payWaiting = () => { const p = store.get('lsc-pay', null); return p && Date.now() - p.t < PAY_MAX ? p : null; };
 function startPayWait(meta) {
   const p = payWaiting(), box = document.querySelector('.buy');
   if (p && box && location.hash === '#' + meta.id && Date.now() - p.t < 30 * 60e3) {
     if (!document.getElementById('payWait')) box.insertAdjacentHTML('afterend', '<p class="paywait" id="payWait" role="status"></p>');
-    document.getElementById('payWait').textContent = L(Date.now() - p.t > 5 * 60e3 ? 'pay_late' : meta.docs_paid ? 'prem_check' : 'pay_check');
+    document.getElementById('payWait').textContent = L(Date.now() - p.t > 5 * 60e3 ? 'pay_late' : payPrem(p, meta) ? 'prem_check' : 'pay_check');
   }
   clearTimeout(payTimer); payTimer = setTimeout(payTick, 1500);
 }
@@ -357,14 +363,14 @@ async function payTick() {
     } finally { payBusy = false; }
     if (ok) {
       store.set('lsc-pay', null); document.getElementById('buyDlg')?.close();
-      toast(L(meta.docs_paid ? 'prem_ok' : 'pay_ok')); unlockPage(); return;
+      toast(L(payPrem(p, meta) ? 'prem_ok' : 'pay_ok')); unlockPage(); return;
     }
     const x = document.getElementById('payWait'); if (x && Date.now() - p.t > 5 * 60e3) x.textContent = L('pay_late');
   }
   payTimer = setTimeout(payTick, Date.now() - p.t < 5 * 60e3 ? 4000 : 20000);
 }
 async function recheck(meta) {
-  if (meta.docs_paid) for (const k in DOCS) delete DOCS[k]; else delete ACCESS[meta.id];
+  for (const m of [DOCS, ACCESS]) for (const k in m) delete m[k]; // un premium ouvre toutes les formations à la fois
   return hasDocs(meta);
 }
 // Débloque la page ouverte. Une leçon est débloquée sur place, pour ne pas perdre l'endroit de la lecture.
@@ -514,7 +520,8 @@ async function viewLesson(id, n) {
 // Les questions viennent de Supabase sans les réponses ; la correction et le certificat sont faits par le serveur.
 const shuffle = l => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 async function viewQcm(meta) {
-  if (!(await hasAccess(meta))) { go(meta.id); return; }
+  // Premium terminé : seul un certificat déjà obtenu reste consultable
+  if (!(await hasAccess(meta)) && !(user && sb && (await sb.rpc('qcm_sujet', { c: meta.id })).data?.certificat)) { go(meta.id); return; }
   const id = meta.id;
   document.title = L('q_title') + ' — ' + cs(meta, 'short');
   const page = html => { app.innerHTML = `<section class="band"><div class="in qcm">
@@ -573,7 +580,7 @@ function certBubble(h) {
   if (!user || !sb) return;
   const home = !h || h === 'accueil' || h === 'formations', last = store.get('lsc-last', null);
   const c = catalogue.find(x => x.id === (home ? last?.c || 'bases' : h.replace(/-\d+$/, '')));
-  if (!c || (c.paid && ACCESS[c.id] !== true) || store.get('lsc-cert', []).includes(user.id + c.id)) return;
+  if (!c || (c.paid && !ACCESS[c.id]?.v) || store.get('lsc-cert', []).includes(user.id + c.id)) return;
   const key = 'lsc-bulle-' + (home ? 'accueil' : c.id);
   try { if (sessionStorage.getItem(key)) return; } catch (e) {}
   bubbleTimer = setTimeout(() => {
