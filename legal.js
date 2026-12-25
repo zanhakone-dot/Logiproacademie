@@ -16,8 +16,8 @@ window.LEGAL = (() => {
     inactif: ['', 'durée, par exemple 3 ans'],
     support: ['', 'durée, par exemple 2 ans'],
     preavis: ['', 'durée du préavis, par exemple 3 mois'],
-    traitement: ['', 'délai, par exemple 14 jours'],
-    reponse: ['', 'délai, par exemple 3 jours ouvrables'],
+    traitement: ['14 jours', 'délai, par exemple 14 jours'],
+    reponse: ['3 jours ouvrables', 'délai, par exemple 3 jours ouvrables'],
     entame: ['', 'règle à fixer avec le juriste quand l’élève a déjà suivi des leçons, téléchargé des documents ou obtenu un certificat'],
     frais: ['', 'à préciser : frais de paiement remboursés ou non']
   };
