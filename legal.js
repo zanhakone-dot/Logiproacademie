@@ -96,7 +96,6 @@ window.LEGAL = (() => {
         <li><b>Supabase</b> : comptes, cours et base de données, région ${i('region')}.</li>
         <li><b>Chariow</b> et ses prestataires de paiement : vente et paiement, selon leurs propres règles.</li>
         <li><b>Anthropic</b> : assistant automatique du support.</li>
-        <li><b>Brevo</b> : envoi du reçu par e-mail après un achat (adresse e-mail, prénom et détail de l’achat).</li>
         <li><b>GitHub</b> : hébergement des pages du site.</li>
         <li><b>Google Fonts</b> : polices d’écriture ; votre navigateur lui transmet votre adresse IP.</li>
         <li><b>Microsoft</b> : seulement si vous choisissez de vous connecter avec un compte Microsoft.</li>
