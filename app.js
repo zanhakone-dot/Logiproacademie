@@ -303,11 +303,11 @@ function viewBuy(meta) {
   resumePay(meta);
 }
 function resumePay(meta) {
-  const pend = store.get('lsc-pay', null);
-  if (pend && pend.c === meta.id && Date.now() - pend.t < 30 * 60e3 && user) startPayWait(meta);
+  const pend = payWaiting();
+  if (pend && pend.c === meta.id && user) startPayWait(meta);
 }
 // Fenêtre d'achat : une formation payante, ou une offre premium.
-function openBuy(meta, renew = false) {
+function openBuy(meta, renew = null) { // renew = date de fin actuelle, pour une prolongation
   if (!user) { store.set('lsc-want', meta.id); go('compte'); return; }
   if (!(meta.docs_paid ? OFFRES.some(o => o.lien) : meta.buy_url)) { toast(L('pay_soon')); return; }
   const docs = !!meta.docs_paid;
@@ -323,38 +323,68 @@ function openBuy(meta, renew = false) {
       : link(meta.buy_url, 'red', L('buy_go') + (PRICES[meta.id]?.prix ? ' · ' + priceTxt(meta) : ''))}</div>`;
   d.querySelector('.sh-x').onclick = () => d.close();
   d.querySelectorAll('.buygo').forEach(a => { a.onclick = () => {
-    d.close(); if (renew) return;
-    store.set('lsc-pay', { c: meta.id, t: Date.now() });
-    if (location.hash === '#' + meta.id) startPayWait(meta); else go(meta.id);
+    d.close();
+    store.set('lsc-pay', { c: meta.id, t: Date.now(), ...(renew ? { fin: +renew } : {}) });
+    if (renew || location.hash === '#' + meta.id) startPayWait(meta); else go(meta.id);
   }; });
   d.showModal();
 }
 
-// Attente de la confirmation du paiement : on revérifie l'accès toutes les 3 s pendant 1 min,
-// et on recommence chaque fois que l'apprenant revient sur l'onglet du site.
-let payTimer = null, payBound = false;
+// Activation automatique après paiement : sur n'importe quelle page du site, on revérifie l'accès tant qu'un
+// paiement est attendu (toutes les 4 s pendant 5 min, puis toutes les 20 s pendant 2 h) et dès que l'élève
+// revient sur l'onglet ou l'appli. Le premium s'affiche alors sans actualiser ni se reconnecter.
+const PAY_MAX = 2 * 3600e3;
+let payTimer = null, payBusy = false, seenAt = 0;
+const payWaiting = () => { const p = store.get('lsc-pay', null); return p && Date.now() - p.t < PAY_MAX ? p : null; };
 function startPayWait(meta) {
-  if (!payBound) {
-    payBound = true;
-    const again = () => { const p = store.get('lsc-pay', null); const m = p && catalogue.find(c => c.id === p.c);
-      if (document.visibilityState === 'visible' && m && location.hash === '#' + m.id && Date.now() - p.t < 30 * 60e3) startPayWait(m); };
-    document.addEventListener('visibilitychange', again); addEventListener('focus', again);
+  const p = payWaiting(), box = document.querySelector('.buy');
+  if (p && box && location.hash === '#' + meta.id && Date.now() - p.t < 30 * 60e3) {
+    if (!document.getElementById('payWait')) box.insertAdjacentHTML('afterend', '<p class="paywait" id="payWait" role="status"></p>');
+    document.getElementById('payWait').textContent = L(Date.now() - p.t > 5 * 60e3 ? 'pay_late' : meta.docs_paid ? 'prem_check' : 'pay_check');
   }
-  clearTimeout(payTimer);
-  let w = document.getElementById('payWait');
-  const box = document.querySelector('.buy'); if (!box) return;
-  if (!w) { box.insertAdjacentHTML('afterend', `<p class="paywait" id="payWait"></p>`); w = document.getElementById('payWait'); }
-  w.textContent = L(meta.docs_paid ? 'prem_check' : 'pay_check');
-  let n = 0;
-  const tick = async () => {
-    if (location.hash !== '#' + meta.id) return;
-    delete ACCESS[meta.id]; delete DOCS[user?.id + meta.id];
-    if (await hasDocs(meta)) { store.set('lsc-pay', null); toast(L(meta.docs_paid ? 'prem_ok' : 'pay_ok')); viewCourse(meta.id); return; }
-    if (++n < 20) payTimer = setTimeout(tick, 3000);
-    else { const x = document.getElementById('payWait'); if (x) x.textContent = L('pay_late'); }
-  };
-  payTimer = setTimeout(tick, 1500);
+  clearTimeout(payTimer); payTimer = setTimeout(payTick, 1500);
 }
+async function payTick() {
+  clearTimeout(payTimer);
+  const p = payWaiting(), meta = p && catalogue.find(c => c.id === p.c);
+  if (!meta || !user || payBusy) return;
+  if (document.visibilityState === 'visible') {
+    payBusy = true;
+    let ok = false;
+    try {
+      if (p.fin) { const f = await premiumEnd(); ok = !!f && +f > p.fin + 3600e3; } // prolongation : la date de fin a avancé
+      else ok = await recheck(meta);
+    } finally { payBusy = false; }
+    if (ok) {
+      store.set('lsc-pay', null); document.getElementById('buyDlg')?.close();
+      toast(L(meta.docs_paid ? 'prem_ok' : 'pay_ok')); unlockPage(); return;
+    }
+    const x = document.getElementById('payWait'); if (x && Date.now() - p.t > 5 * 60e3) x.textContent = L('pay_late');
+  }
+  payTimer = setTimeout(payTick, Date.now() - p.t < 5 * 60e3 ? 4000 : 20000);
+}
+async function recheck(meta) {
+  if (meta.docs_paid) for (const k in DOCS) delete DOCS[k]; else delete ACCESS[meta.id];
+  return hasDocs(meta);
+}
+// Débloque la page ouverte. Une leçon est débloquée sur place, pour ne pas perdre l'endroit de la lecture.
+function unlockPage() {
+  if (document.getElementById('qf')) return;
+  const g = document.querySelector('.doc.guard');
+  if (g) { g.classList.remove('guard', 'flou'); document.querySelector('.guardnote')?.remove(); }
+  else if (document.querySelector('.files.locked, #premBtn, #buyBtn, #premSet')) route();
+}
+// Retour sur l'onglet ou l'appli : vérification immédiate, même si le paiement a été fait sur un autre appareil.
+async function onReturn() {
+  if (document.visibilityState !== 'visible' || !user) return;
+  if (payWaiting()) { payTick(); return; }
+  if (Date.now() - seenAt < 10e3 || !document.querySelector('.files.locked, .doc.guard, #premBtn, #buyBtn')) return;
+  seenAt = Date.now();
+  const h = location.hash, meta = catalogue.find(c => c.id === h.slice(1).replace(/-(\d+|qcm)$/, ''));
+  if (meta && await recheck(meta) && location.hash === h) { toast(L(meta.docs_paid ? 'prem_ok' : 'pay_ok')); unlockPage(); }
+}
+document.addEventListener('visibilitychange', onReturn);
+addEventListener('focus', onReturn);
 
 async function viewCourse(id) {
   const meta = catalogue.find(c => c.id === id);
@@ -700,7 +730,7 @@ async function viewSettings() {
       <p><a href="admin.html">${L('ad_full')} →</a></p></div>` : ''}
     <div class="card"><h2>${L('st_session')}</h2><p class="note">${L('logged_as')} <b>${esc(user.email)}</b></p><button type="button" class="btn ghost" id="out">${L('logout')}</button></div>` : ''}
   </div></section>`;
-  const ps = document.getElementById('premSet'); if (ps) ps.onclick = () => openBuy(prem.find(c => c.id === store.get('lsc-last', null)?.c) || prem[0], !!fin);
+  const ps = document.getElementById('premSet'); if (ps) ps.onclick = () => openBuy(prem.find(c => c.id === store.get('lsc-last', null)?.c) || prem[0], fin);
   bindEyes(app);
   app.querySelectorAll('.seg').forEach(g => g.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -934,8 +964,8 @@ addEventListener('hashchange', route);
   // Retour de la page de paiement (PayDunya revient sur l'accueil avec ?token=…) : on retourne sur la formation achetée.
   const pend = store.get('lsc-pay', null);
   if (/[?&]token=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
-  if (pend && Date.now() - pend.t < 30 * 60e3 && (!location.hash || location.hash === '#' || location.hash === '#accueil')) { location.hash = pend.c; return; }
-  route();
+  if (pend && Date.now() - pend.t < 30 * 60e3 && (!location.hash || location.hash === '#' || location.hash === '#accueil')) { payTick(); location.hash = pend.c; return; }
+  route(); payTick();
 })();
 
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') {
