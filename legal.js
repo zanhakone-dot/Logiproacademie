@@ -16,7 +16,6 @@ window.LEGAL = (() => {
     preavis: ['', 'durée du préavis, par exemple 3 mois'],
     traitement: ['14 jours', 'délai, par exemple 14 jours'],
     reponse: ['3 jours ouvrables', 'délai, par exemple 3 jours ouvrables'],
-    entame: ['', 'règle à fixer avec le juriste quand l’élève a déjà suivi des leçons, téléchargé des documents ou obtenu un certificat'],
     frais: ['', 'à préciser : frais de paiement remboursés ou non']
   };
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -118,9 +117,9 @@ window.LEGAL = (() => {
       <h2>1. Accès concernés</h2>
       <p>Logipro Académie est un site de cours en ligne. Cette politique concerne ses accès payants : l’accès à une formation et l’accès premium. L’éditeur du site est ${i('editeur')}, e-mail ${mail()}. Chariow fournit la page de paiement ; la demande de remboursement s’adresse à nous.</p>
       <h2>2. Délai pour changer d’avis</h2>
-      <p>Pour un accès payé en ligne, la loi ivoirienne n° 2016-412 du 15 juin 2016 relative à la consommation prévoit un délai de <b>dix jours ouvrables</b>. Il commence le jour où l’accès est ouvert sur votre compte. Vous n’avez pas à donner de raison.</p>
-      <h2>3. Si vous avez déjà utilisé la formation</h2>
-      <p>${i('entame')}</p>
+      <p>Pour un accès payé en ligne, la loi ivoirienne n° 2016-412 du 15 juin 2016 relative à la consommation prévoit un délai de <b>dix jours ouvrables</b>. Il commence le jour où l’accès est ouvert sur votre compte. Vous n’avez pas à donner de raison, mais la condition du point 3 s’applique.</p>
+      <h2>3. Condition à respecter</h2>
+      <p>Si vous changez d’avis, le remboursement est possible <b>seulement si vous n’avez encore ouvert aucune leçon ni téléchargé aucun document</b> compris dans l’accès payé.</p>
       <h2>4. Autres cas de remboursement</h2>
       <p>Même après ce délai, nous corrigeons le problème ou nous remboursons si :</p>
       <ul>
