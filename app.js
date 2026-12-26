@@ -116,7 +116,7 @@ function viewHome() {
   const last = store.get('lsc-last', null);
   const lc = last && catalogue.find(c => c.id === last.c);
   const totalL = catalogue.reduce((a, c) => a + c.lessons, 0);
-  const exo = catalogue.reduce((a, c) => a + c.toc.filter(t => t.sec === 'Exercices corrigés' && !/^Présentation/.test(t.title)).length, 0);
+  const exo = catalogue.reduce((a, c) => a + c.toc.filter(t => /^Exercice \d/.test(t.title)).length, 0);
   document.title = L('site_title');
   const first = user ? (uname()).trim().split(/\s+/)[0] : '';
   const inprog = catalogue.filter(c => { const p = pct(c); return p > 0 && p < 100; }), finished = catalogue.filter(c => pct(c) === 100);

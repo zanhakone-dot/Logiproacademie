@@ -3,7 +3,7 @@
 window.LEGAL = (() => {
   const MAJ = '25 décembre 2026';
   const INFO = {
-    editeur: ['LogiPro Academie', 'nom et prénoms, ou raison sociale'],
+    editeur: ['Logipro Académie', 'nom et prénoms, ou raison sociale'],
     email: ['logiproacademie@gmail.com', 'adresse e-mail de contact professionnelle'],
     inactif: ['3 ans', 'durée, par exemple 3 ans'],
     support: ['2 ans', 'durée, par exemple 2 ans'],
