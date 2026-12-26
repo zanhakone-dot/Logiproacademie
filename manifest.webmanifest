@@ -1,7 +1,7 @@
 {
   "name": "Logipro Académie",
   "short_name": "Logipro",
-  "description": "Six formations en logistique et supply chain : cours, modules, exercices corrigés et supports.",
+  "description": "Sept formations en logistique, supply chain et gestion de projet : cours, modules, exercices corrigés et supports.",
   "lang": "fr",
   "start_url": "./#accueil",
   "scope": "./",
